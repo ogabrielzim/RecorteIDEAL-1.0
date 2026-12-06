@@ -1,4 +1,4 @@
-# Recorte Ideal — Fluxo RECORTE PERFEITO
+# RecorteIDEAL 1.0 — Fluxo RECORTE PERFEITO
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Modal GPU](https://img.shields.io/badge/Modal_GPU-L40S_%7C_A10G_%7C_T4-10B981)](https://modal.com/)
@@ -7,6 +7,18 @@
 [![Playbooks](https://img.shields.io/badge/Agentes-Playbooks_Plug%C3%A1veis-F59E0B)](playbooks/README.md)
 
 Pipeline completo, reproduzível e plugável para **rotoscopia de pessoas em vídeo real sem fundo verde**, entregando **alfa 8 bits contínuo** com fios de cabelo, barba, mãos em movimento e roupas intactas — pronto para **FFmpeg**, **HyperFrames**, **EffectCraft**, **Blender**, **DaVinci Resolve** e qualquer **agente de edição de vídeo** (Claude Code, Codex, Antigravity).
+
+## Repositório Seed (Template)
+
+Use este repositório como **template / seed** oficial do **RecorteIDEAL 1.0** para novos projetos ou workspaces de edição:
+
+```bash
+# Criar um novo projeto a partir deste template (GitHub Template)
+gh repo create meu-projeto --template ogabrielzim/RecorteIDEAL-1.0 --private --clone
+
+# Ou clonar diretamente o seed
+git clone https://github.com/ogabrielzim/RecorteIDEAL-1.0.git
+```
 
 ---
 
