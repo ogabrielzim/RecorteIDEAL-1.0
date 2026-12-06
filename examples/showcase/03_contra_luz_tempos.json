@@ -2,15 +2,82 @@
   {
     "plano": [
       0,
-      124
+      46
+    ],
+    "quadro_clique": 25,
+    "quadros": 47,
+    "segundos_dougsam": 3.82,
+    "segundos_recorteideal": 11.15,
+    "segundos_total": 15.27,
+    "vram_pico_gb": 5.8,
+    "dispositivo": "cuda",
+    "dougsam_modelo": "large",
+    "dougsam_precisao": "float32",
+    "dougsam_iou": [
+      0.8132,
+      0.9845
+    ],
+    "dougsam_area_px": [
+      1126720,
+      1135958
+    ],
+    "max_size": -1,
+    "warmup": 10,
+    "erode": 4,
+    "dilate": 16
+  },
+  {
+    "plano": [
+      47,
+      72
     ],
     "quadro_clique": 60,
-    "quadros": 125,
-    "segundos_dougsam": 2.26,
-    "segundos_recorteideal": 18.6,
-    "segundos_total": 21.14,
-    "vram_pico_gb": 2.12,
+    "quadros": 26,
+    "segundos_dougsam": 4.39,
+    "segundos_recorteideal": 8.08,
+    "segundos_total": 12.76,
+    "vram_pico_gb": 3.69,
     "dispositivo": "cuda",
-    "dougsam_modelo": "tiny"
+    "dougsam_modelo": "large",
+    "dougsam_precisao": "float32",
+    "dougsam_iou": [
+      0.761,
+      0.9857
+    ],
+    "dougsam_area_px": [
+      1176345,
+      1197631
+    ],
+    "max_size": -1,
+    "warmup": 10,
+    "erode": 4,
+    "dilate": 16
+  },
+  {
+    "plano": [
+      73,
+      124
+    ],
+    "quadro_clique": 100,
+    "quadros": 52,
+    "segundos_dougsam": 4.1,
+    "segundos_recorteideal": 10.89,
+    "segundos_total": 15.28,
+    "vram_pico_gb": 5.8,
+    "dispositivo": "cuda",
+    "dougsam_modelo": "large",
+    "dougsam_precisao": "float32",
+    "dougsam_iou": [
+      0.8887,
+      0.9891
+    ],
+    "dougsam_area_px": [
+      1136139,
+      1142047
+    ],
+    "max_size": -1,
+    "warmup": 10,
+    "erode": 4,
+    "dilate": 16
   }
 ]

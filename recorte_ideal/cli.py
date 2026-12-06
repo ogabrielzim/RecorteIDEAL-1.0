@@ -99,11 +99,17 @@ def _cmd_rodar(args: argparse.Namespace) -> int:
             "--dilate",
             str(args.dilate),
         ]
+        if args.so_planos:
+            cmd += ["--so-planos", str(args.so_planos)]
+        if args.so_mascara:
+            cmd.append("--so-mascara")
         print("Executando no Modal:", " ".join(cmd))
         proc = subprocess.run(cmd)
         return proc.returncode
 
     # Execução local
+    if args.so_planos or args.so_mascara:
+        print("Aviso: --so-planos/--so-mascara só valem com --onde modal; rodando todos os planos.", file=sys.stderr)
     recorte_local = _importar_recorte_local()
     recorte_local.executar_local(
         video=args.video,
@@ -139,6 +145,7 @@ def _cmd_montar(args: argparse.Namespace) -> int:
         niveis=niveis,
         verde=args.verde,
         pular_mov=args.pular_mov,
+        cor_frente=args.cor_frente,
     )
     return 0
 
@@ -150,8 +157,16 @@ def _cmd_vitrine(args: argparse.Namespace) -> int:
         args.saida,
         modo=args.modo,
         quadro_meio=args.quadro_meio,
+        cor_frente=args.cor_frente,
     )
     return 0
+
+
+def _cmd_qa(args: argparse.Namespace) -> int:
+    util = _importar_recorte_util()
+    rel = util.qa(args.video, args.pasta, cliques=args.cliques, cor_frente=args.cor_frente)
+    status = (rel or {}).get("status") if isinstance(rel, dict) else None
+    return 2 if status == "FAIL" else 0
 
 
 def _cmd_pesos(args: argparse.Namespace) -> int:
@@ -298,6 +313,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_rodar.add_argument("--warmup", type=int, default=10, help="Quadros de warmup por pedaço (padrão: 10).")
     p_rodar.add_argument("--erode", type=int, default=10, help="Raio de erosão da máscara (padrão: 10).")
     p_rodar.add_argument("--dilate", type=int, default=10, help="Raio de dilatação da máscara (padrão: 10).")
+    p_rodar.add_argument("--so-planos", default="", help="Modal: re-roda só estes planos (ex.: 0,2) e mescla tempos.json.")
+    p_rodar.add_argument("--so-mascara", action="store_true", help="Modal: só gera mask_NN.png (conferir cliques antes do matting).")
     p_rodar.set_defaults(func=_cmd_rodar)
 
     # montar
@@ -308,6 +325,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_montar.add_argument("--niveis", default=None, help="Rampa lo,hi (ex.: 0.35,0.65) para borda seca.")
     p_montar.add_argument("--verde", action="store_true", help="Gera também previa_verde.mp4 sobre #78FF9B.")
     p_montar.add_argument("--pular-mov", action="store_true", help="Pula geração de pessoa.mov (mais rápido para QA).")
+    p_montar.add_argument(
+        "--cor-frente",
+        action="store_true",
+        help="Anti-halo: estima a cor limpa da pessoa na faixa 0<α<0.95 (prévias, folha e pessoa.mov).",
+    )
     p_montar.set_defaults(func=_cmd_montar)
 
     # vitrine
@@ -321,7 +343,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Modo visual: verde, magenta ou niveis (padrão: verde).",
     )
     p_vitrine.add_argument("--quadro-meio", action="store_true", help="Prioriza o quadro do meio de cada take.")
+    p_vitrine.add_argument("--cor-frente", action="store_true", help="Anti-halo em todos os takes da vitrine.")
     p_vitrine.set_defaults(func=_cmd_vitrine)
+
+    # qa
+    p_qa = sub.add_parser("qa", help="Auditoria objetiva: qa_report.json + qa_erros.jpg (sai com 2 em FAIL).")
+    p_qa.add_argument("video", help="Caminho do vídeo fonte.")
+    p_qa.add_argument("pasta", help="Pasta do recorte (pha/ e/ou mask_NN.png).")
+    p_qa.add_argument("--cliques", default=None, help="cliques.json usado (desenha cliques na Seção A).")
+    p_qa.add_argument("--cor-frente", action="store_true", help="Usa a cor de frente anti-halo nas composições.")
+    p_qa.set_defaults(func=_cmd_qa)
 
     # pesos
     p_pesos = sub.add_parser("pesos", help="Baixa pesos de DougSam 1.0 e RecorteIDEAL 1.0.")

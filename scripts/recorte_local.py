@@ -43,7 +43,8 @@ def executar_local(
     if not planos:
         raise ValueError(f"Nenhum plano encontrado em {cliques}")
 
-    garantir_pesos(pesos_dir=pesos_dir, dougsam_modelo=dougsam_modelo)
+    for mod in sorted({p.get("dougsam_modelo") or dougsam_modelo for p in planos}):
+        garantir_pesos(pesos_dir=pesos_dir, dougsam_modelo=mod)
 
     saida_path = Path(saida)
     pha_dir = saida_path / "pha"

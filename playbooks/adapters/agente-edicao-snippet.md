@@ -17,10 +17,10 @@ Sempre que a edição precisar separar uma pessoa do fundo em vídeo real **sem 
 **Fluxo padrão (DougSam 1.0 + RecorteIDEAL 1.0 + `recorte_util.py`):**
 1. **Bruto limpo + R52:** recorte sempre do bruto sem legenda/grafismo queimado e **apenas** os intervalos necessários (+3 quadros de folga de cada lado).
 2. **Planos + Grade:** `python3 scripts/recorte_util.py planos base.mp4 cliques.json` e `grade base.mp4 QUADRO grade.jpg` (1 item por plano de câmera; quadro nítido; `pos` em rosto/cabelo/roupas/alças/mãos e `neg` em intrusos/fundo).
-3. **Inferência GPU:** `modal run scripts/recorte_nuvem.py --video base.mp4 --cliques cliques.json --saida recorte/` (nuvem Modal) ou `python3 scripts/recorte_local.py --video base.mp4 --cliques cliques.json --saida recorte/` (CUDA/MPS/CPU).
-4. **Gate 1 — Máscara inicial:** abra `recorte/mask_NN.png` antes de montar. Faltou peça? Ajuste cliques e re-rode só o plano.
-5. **Montagem (`fonte + alfa`):** `python3 scripts/recorte_util.py montar base.mp4 recorte/` (`--niveis 0.35,0.65` **somente** para borda seca longe de cabelo solto). **Nunca** use `_fgr.mp4` sobre verde.
-6. **Gate 2 — QA magenta:** valide `folha.jpg` e `previa.mp4` contra os 5 critérios eliminatórios em `references/recorte-ideal/qa/checklist-rotoscopia.md`.
+3. **Inferência GPU:** `modal run scripts/recorte_nuvem.py --video base.mp4 --cliques cliques.json --saida recorte/` (nuvem Modal) ou `python3 scripts/recorte_local.py --video base.mp4 --cliques cliques.json --saida recorte/` (CUDA/MPS/CPU). Cabelo fino, contraluz ou pose que muda muito: divida o plano em **sub-planos** (um clique por trecho, `"erode": 4, "dilate": 16`) e rode com `--dougsam-modelo large --max-size -1`. `--so-mascara` gera só as máscaras para conferir cliques; `--so-planos 0,2` re-roda só os planos citados.
+4. **Gate 1 — Máscara inicial:** `python3 scripts/recorte_util.py qa base.mp4 recorte/ --cliques cliques.json` e abra `recorte/qa_erros.jpg` (cliques sobre cada `mask_NN.png`). Faltou peça? Ajuste cliques e re-rode só o plano.
+5. **Montagem (`fonte + alfa`):** `python3 scripts/recorte_util.py montar base.mp4 recorte/ --cor-frente` (anti-halo: limpa a cor da borda semitransparente; use sempre em cabelo solto/contraluz). `--niveis 0.35,0.65` **somente** para borda seca longe de cabelo solto. **Nunca** use `_fgr.mp4` sobre verde.
+6. **Gate 2 — QA:** `python3 scripts/recorte_util.py qa base.mp4 recorte/ --cliques cliques.json --cor-frente` (sai com código 2 em FAIL), leia `qa_erros.jpg` inteiro e valide `folha.jpg`/`previa.mp4` contra os critérios eliminatórios em `references/recorte-ideal/qa/checklist-rotoscopia.md`.
 7. **Licença:** DougSam 1.0 é Apache-2.0; RecorteIDEAL 1.0 (base Matcore) segue Licenca do Fornecedor (não comercial). Em jobs comerciais sem autorização Fornecedor, use o motor comercial (DougSam 1.0 + RVM) e informe qual motor foi usado.
 
 **Receitas disponíveis em `references/recorte-ideal/recipes/`:**

@@ -1,0 +1,76 @@
+{
+  "video": "examples/raw/02_barba_estudio.mp4",
+  "pasta": "examples/recortes/02_barba_estudio",
+  "cliques": "examples/cliques/02_barba_estudio.json",
+  "resolucao": [
+    1440,
+    1440
+  ],
+  "cor_frente": false,
+  "mascaras": [
+    {
+      "arquivo": "mask_00.png",
+      "plano": 0,
+      "fracao_coberta": 0.5384,
+      "buracos_fechados": 75,
+      "area_buracos_px": 12250,
+      "maior_buraco_px": 1503,
+      "quadro_clique": 60,
+      "intervalo": [
+        0,
+        124
+      ],
+      "pos_fora_da_mascara": [],
+      "neg_dentro_da_mascara": []
+    }
+  ],
+  "sequencia": {
+    "quadros_video": 125,
+    "quadros_esperados": 125,
+    "quadros_alfa": 125,
+    "faltantes": [],
+    "buracos_internos": {
+      "quadros_com_buraco_erro": 1,
+      "maior_buraco_erro_px": 62,
+      "quadro_maior_buraco_erro": 33,
+      "quadros_com_buraco_em_movimento": 94,
+      "maior_buraco_em_movimento_px": 1740,
+      "quadros_com_vao_persistente": 125,
+      "maior_vao_persistente_px": 3341,
+      "nota": "erro = buraco que os vizinhos cobrem com o vídeo parado ali; em_movimento = abre/fecha junto com movimento real (pernas, mãos); persistente = vão estável, normalmente fundo real entre braço/cabelo"
+    },
+    "salto_temporal": {
+      "metrica": "1 - IoU(alfa>127) entre quadros vizinhos",
+      "mean_diff": 0.0094,
+      "max_diff": 0.0206,
+      "quadro_max_diff": 58,
+      "mediana": 0.0092,
+      "nao_explicado_medio": 0.0009,
+      "nao_explicado_max": 0.0018,
+      "quadro_nao_explicado_max": 5,
+      "nota_nao_explicado": "fração (sobre a união) de pixels que trocaram pessoa<->fundo onde o vídeo não mudou (|ΔY| < 6)",
+      "suspeitos": []
+    },
+    "meio_tom": {
+      "fracao_media_quadro": 0.0168,
+      "fracao_media_pessoa": 0.0298
+    }
+  },
+  "status": "PASS",
+  "alertas": [],
+  "painel": {
+    "arquivo": "qa_erros.jpg",
+    "quadros_criticos": [
+      8,
+      62,
+      5,
+      18
+    ],
+    "quadro_pior_borda": 123,
+    "janela_pior_borda": [
+      716,
+      39,
+      240
+    ]
+  }
+}

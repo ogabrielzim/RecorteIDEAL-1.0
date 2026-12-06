@@ -116,6 +116,7 @@ def processar_plano(
     erode: int = 10,
     dilate: int = 10,
     device: str | torch.device = "auto",
+    so_mascara: bool = False,
 ) -> Dict[str, Any]:
     """Executa DougSam 1.0 + RecorteIDEAL 1.0 bidirecional em pedaços para um plano.
 
@@ -126,6 +127,13 @@ def processar_plano(
       - `pos`: lista de coordenadas `[[x, y], ...]` em pixels da fonte (pessoa)
       - `neg`: lista opcional de coordenadas `[[x, y], ...]` em pixels da fonte (fundo)
       - `caixa`: caixa opcional `[x0, y0, x1, y1]` em pixels da fonte
+      - `erode`, `dilate`, `warmup`, `dougsam_modelo`, `max_size` (opcionais): sobrescrevem,
+        só para este plano, os valores globais da CLI. Ex.: cabelo fino/contraluz com
+        `"erode": 4, "dilate": 16` amplia a máscara inicial sem engolir mechas.
+
+    O DougSam 1.0 roda em float32 limpo (sem autocast bf16) e em 2 passos: 1ª passada
+    multimáscara -> escolhe a de maior IoU previsto -> 2ª passada de refinamento usando os
+    logits de baixa resolução da melhor máscara como `mask_input`.
     """
     _garantir_engines_no_path()
 
@@ -150,6 +158,17 @@ def processar_plano(
         raise ValueError(f"Plano inválido: inicio ({a}) > fim ({b})")
     if not (a <= q <= b):
         raise ValueError(f"Quadro do clique ({q}) fora do plano [{a}, {b}]")
+
+    # Overrides por plano (fallback nos valores globais da CLI)
+    def _ov(chave: str, padrao):
+        valor = plano_dict.get(chave)
+        return padrao if valor is None else valor
+
+    dougsam_modelo = str(_ov("dougsam_modelo", dougsam_modelo))
+    max_size = int(_ov("max_size", max_size))
+    warmup = int(_ov("warmup", warmup))
+    erode = int(_ov("erode", erode))
+    dilate = int(_ov("dilate", dilate))
 
     pos = plano_dict.get("pos") or []
     neg = plano_dict.get("neg") or []
@@ -200,19 +219,29 @@ def processar_plano(
             )
         pred = DougSam10ImagePredictor(sam_model)
 
-        autocast_sam = (
-            torch.autocast("cuda", dtype=torch.bfloat16)
-            if dev.type == "cuda"
-            else contextlib.nullcontext()
-        )
-        with torch.inference_mode(), autocast_sam:
+        # float32 limpo: sem autocast bf16 (evita ruído de quantização nos logits).
+        with torch.inference_mode():
             pred.set_image(frame_q_rgb)
-            masks, _, _ = pred.predict(
+            # Passo 1: multimáscara, escolhe a de maior IoU previsto
+            masks_1, ious_1, low_res_1 = pred.predict(
                 point_coords=pts,
                 point_labels=lab,
                 box=box_arr,
+                multimask_output=True,
+            )
+            best = int(np.argmax(ious_1))
+            # Passo 2: refinamento com os logits da melhor máscara como prompt denso
+            masks, ious_2, _ = pred.predict(
+                point_coords=pts,
+                point_labels=lab,
+                box=box_arr,
+                mask_input=low_res_1[best : best + 1],
                 multimask_output=False,
             )
+        iou_passo1 = float(ious_1[best])
+        iou_passo2 = float(ious_2[0])
+        area_passo1 = int((masks_1[best] > 0).sum())
+        del masks_1, low_res_1
 
         mask0 = (masks[0] > 0).astype(np.uint8) * 255
         if dev.type == "cuda":
@@ -222,6 +251,24 @@ def processar_plano(
         # Libera VRAM/RAM do DougSam 1.0 antes de carregar o RecorteIDEAL 1.0
         del pred, sam_model, masks
         _liberar_memoria(dev)
+
+        if so_mascara:
+            # Prévia barata: só a máscara do DougSam 1.0 para conferir os cliques
+            return {
+                "mask_png": cv2.imencode(".png", mask0)[1].tobytes(),
+                "alfas": {},
+                "tempos": {
+                    "plano": [a, b],
+                    "quadro_clique": q,
+                    "quadros": 0,
+                    "segundos_dougsam": round(segundos_dougsam, 2),
+                    "dougsam_modelo": dougsam_modelo,
+                    "dougsam_precisao": "float32",
+                    "dougsam_iou": [round(iou_passo1, 4), round(iou_passo2, 4)],
+                    "dougsam_area_px": [area_passo1, int((mask0 > 0).sum())],
+                    "so_mascara": True,
+                },
+            }
 
         # ------------------------------------------------------------------
         # Fase 2: RecorteIDEAL 1.0 bidirecional em pedaços
@@ -366,6 +413,13 @@ def processar_plano(
                 "vram_pico_gb": vram_pico_gb,
                 "dispositivo": str(dev),
                 "dougsam_modelo": dougsam_modelo,
+                "dougsam_precisao": "float32",
+                "dougsam_iou": [round(iou_passo1, 4), round(iou_passo2, 4)],
+                "dougsam_area_px": [area_passo1, int((mask0 > 0).sum())],
+                "max_size": max_size,
+                "warmup": warmup,
+                "erode": erode,
+                "dilate": dilate,
             },
         }
     finally:

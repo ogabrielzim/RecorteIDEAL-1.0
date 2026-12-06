@@ -1,0 +1,121 @@
+{
+  "video": "examples/raw/01_cabelo_vento.mp4",
+  "pasta": "examples/recortes/01_cabelo_vento",
+  "cliques": "examples/cliques/01_cabelo_vento.json",
+  "resolucao": [
+    1440,
+    1440
+  ],
+  "cor_frente": true,
+  "mascaras": [
+    {
+      "arquivo": "mask_00.png",
+      "plano": 0,
+      "fracao_coberta": 0.4938,
+      "buracos_fechados": 3,
+      "area_buracos_px": 820,
+      "maior_buraco_px": 326,
+      "quadro_clique": 28,
+      "intervalo": [
+        0,
+        47
+      ],
+      "pos_fora_da_mascara": [],
+      "neg_dentro_da_mascara": []
+    },
+    {
+      "arquivo": "mask_01.png",
+      "plano": 1,
+      "fracao_coberta": 0.5417,
+      "buracos_fechados": 4,
+      "area_buracos_px": 43362,
+      "maior_buraco_px": 32785,
+      "quadro_clique": 64,
+      "intervalo": [
+        48,
+        75
+      ],
+      "pos_fora_da_mascara": [],
+      "neg_dentro_da_mascara": []
+    },
+    {
+      "arquivo": "mask_02.png",
+      "plano": 2,
+      "fracao_coberta": 0.4734,
+      "buracos_fechados": 3,
+      "area_buracos_px": 46696,
+      "maior_buraco_px": 28399,
+      "quadro_clique": 100,
+      "intervalo": [
+        76,
+        123
+      ],
+      "pos_fora_da_mascara": [],
+      "neg_dentro_da_mascara": []
+    }
+  ],
+  "sequencia": {
+    "quadros_video": 124,
+    "quadros_esperados": 124,
+    "quadros_alfa": 124,
+    "faltantes": [],
+    "buracos_internos": {
+      "quadros_com_buraco_erro": 3,
+      "maior_buraco_erro_px": 66,
+      "quadro_maior_buraco_erro": 54,
+      "quadros_com_buraco_em_movimento": 58,
+      "maior_buraco_em_movimento_px": 1629,
+      "quadros_com_vao_persistente": 124,
+      "maior_vao_persistente_px": 90263,
+      "nota": "erro = buraco que os vizinhos cobrem com o vídeo parado ali; em_movimento = abre/fecha junto com movimento real (pernas, mãos); persistente = vão estável, normalmente fundo real entre braço/cabelo"
+    },
+    "salto_temporal": {
+      "metrica": "1 - IoU(alfa>127) entre quadros vizinhos",
+      "mean_diff": 0.0173,
+      "max_diff": 0.0712,
+      "quadro_max_diff": 52,
+      "mediana": 0.0128,
+      "nao_explicado_medio": 0.0028,
+      "nao_explicado_max": 0.0154,
+      "quadro_nao_explicado_max": 48,
+      "nota_nao_explicado": "fração (sobre a união) de pixels que trocaram pessoa<->fundo onde o vídeo não mudou (|ΔY| < 6)",
+      "suspeitos": [
+        {
+          "quadro": 48,
+          "salto": 0.0708,
+          "nao_explicado": 0.0154
+        },
+        {
+          "quadro": 76,
+          "salto": 0.0215,
+          "nao_explicado": 0.014
+        }
+      ]
+    },
+    "meio_tom": {
+      "fracao_media_quadro": 0.0331,
+      "fracao_media_pessoa": 0.0652
+    }
+  },
+  "status": "WARN",
+  "alertas": [
+    "mask_01: buraco fechado de 32785 px (confira se é vão real de fundo ou se falta clique positivo)",
+    "mask_02: buraco fechado de 28399 px (confira se é vão real de fundo ou se falta clique positivo)",
+    "alfa saltou 0.015 sem movimento no vídeo (quadro 48)"
+  ],
+  "painel": {
+    "arquivo": "qa_erros.jpg",
+    "quadros_criticos": [
+      48,
+      76,
+      52,
+      45
+    ],
+    "quadro_pior_borda": 8,
+    "janela_pior_borda": [
+      774,
+      749,
+      240
+    ]
+  }
+}

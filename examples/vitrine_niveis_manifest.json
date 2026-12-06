@@ -6,15 +6,22 @@
       "video": "raw/02_barba_estudio.mp4",
       "recorte": "recortes/02_barba_estudio",
       "quadro": 28,
-      "niveis": [0.35, 0.65]
+      "niveis": [
+        0.35,
+        0.65
+      ]
     },
     {
       "titulo": "01 · Cabelo solto (NÃO usar --niveis)",
-      "subtitulo": "MiniMax H3 2K · q27 · --niveis corta os fios finos",
+      "subtitulo": "MiniMax H3 2K · q35 · --niveis corta os cachos abertos",
       "video": "raw/01_cabelo_vento.mp4",
       "recorte": "recortes/01_cabelo_vento",
-      "quadro": 27,
-      "niveis": [0.35, 0.65]
+      "quadro": 35,
+      "niveis": [
+        0.35,
+        0.65
+      ],
+      "cor_frente": true
     }
   ]
 }

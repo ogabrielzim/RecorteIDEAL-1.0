@@ -11,7 +11,7 @@ Este diretório contém o kit completo e autocontido para **plugar o fluxo RECOR
 | [`recipes/tela-dividida-cabeca-cruzando.md`](recipes/tela-dividida-cabeca-cruzando.md) | Receita para cabeça/ombros atravessando a linha de corte da tela dividida, preservando borda e tratando spill de cor. |
 | [`recipes/objeto-3d-atras-da-pessoa.md`](recipes/objeto-3d-atras-da-pessoa.md) | Receita para elementos 3D (Blender/WebGL) passando atrás da pessoa com FPS cravado e `pessoa.mov` ProRes 4444 (`yuva444p10le`). |
 | [`recipes/troca-e-desfoque-de-fundo.md`](recipes/troca-e-desfoque-de-fundo.md) | Receita para substituição de cenário, desfoque de fundo e palco escuro mantendo meio-tom natural de cabelo e barba (sem `--niveis`). |
-| [`qa/checklist-rotoscopia.md`](qa/checklist-rotoscopia.md) | Checklist eliminatório de aprovação usando `mask_NN.png`, `folha.jpg` e `previa.mp4` sobre magenta. |
+| [`qa/checklist-rotoscopia.md`](qa/checklist-rotoscopia.md) | Checklist eliminatório de aprovação: métricas de `recorte_util.py qa` (`qa_report.json` + `qa_erros.jpg`), `mask_NN.png`, `folha.jpg` e `previa.mp4` sobre magenta. |
 | [`adapters/agente-edicao-snippet.md`](adapters/agente-edicao-snippet.md) | Blocos prontos de copiar/colar para `SKILL.md`, `CLAUDE.md` e `AGENTS.md`, incluindo adaptações para as skills do ecossistema. |
 | [`manifest.json`](manifest.json) | Manifesto legível por máquina (ferramentas, comandos Modal/local, schemas JSON e roteamento de receitas). |
 

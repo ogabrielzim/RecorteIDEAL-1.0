@@ -12,6 +12,12 @@ Opções principais:
     --warmup 10               Iterações de warmup por pedaço
     --erode 10                Raio de erosão da máscara inicial
     --dilate 10               Raio de dilatação da máscara inicial
+    --so-planos 1,2           Re-roda só esses planos (índices do cliques.json) e preserva o resto
+    --so-mascara              Só roda o DougSam 1.0 (grava mask_NN.png) para conferir cliques
+                              com `recorte_util.py qa` antes de gastar GPU no matting
+
+Overrides por plano no cliques.json (opcionais): "erode", "dilate", "warmup",
+"dougsam_modelo" e "max_size" — caem nos valores globais acima quando ausentes.
 
 Saída em <saida>/:
     pha/00000.png ...         Alfa 8 bits (numeração = quadro da fonte, resolução original)
@@ -99,6 +105,23 @@ img = (
 )
 
 
+@app.function(image=img, timeout=1800, volumes={"/pesos": pesos_vol})
+def preparar_pesos(modelos: list) -> list:
+    """Popula o Volume `/pesos` uma única vez (sem corrida entre containers de GPU)."""
+    from recorte_ideal.pesos import garantir_pesos
+
+    pesos_vol.reload()
+    feitos = []
+    baixou_algo = False
+    for mod in modelos:
+        sam, rec, baixou = garantir_pesos(pesos_dir="/pesos", dougsam_modelo=mod)
+        baixou_algo = baixou_algo or baixou
+        feitos.append({"modelo": mod, "dougsam": sam, "recorteideal": rec, "baixou": baixou})
+    if baixou_algo:
+        pesos_vol.commit()
+    return feitos
+
+
 @app.function(
     image=img,
     gpu="L40S",
@@ -115,11 +138,13 @@ def executar_plano_nuvem(
     warmup: int = 10,
     erode: int = 10,
     dilate: int = 10,
+    so_mascara: bool = False,
 ) -> dict:
     from recorte_ideal.pesos import garantir_pesos
     from recorte_ideal.pipeline import processar_plano
 
-    _, _, baixou = garantir_pesos(pesos_dir="/pesos", dougsam_modelo=dougsam_modelo)
+    modelo_plano = plano.get("dougsam_modelo") or dougsam_modelo
+    _, _, baixou = garantir_pesos(pesos_dir="/pesos", dougsam_modelo=modelo_plano)
     if baixou:
         pesos_vol.commit()
 
@@ -134,6 +159,7 @@ def executar_plano_nuvem(
         erode=erode,
         dilate=dilate,
         device="cuda",
+        so_mascara=so_mascara,
     )
 
 
@@ -149,12 +175,21 @@ def main(
     warmup: int = 10,
     erode: int = 10,
     dilate: int = 10,
+    so_planos: str = "",
+    so_mascara: bool = False,
 ):
     with open(cliques, "r", encoding="utf-8") as f_clq:
         raw_planos = json.load(f_clq)
     planos = [raw_planos] if isinstance(raw_planos, dict) else list(raw_planos)
     if not planos:
         raise ValueError(f"Nenhum plano encontrado em {cliques}")
+
+    indices = list(range(len(planos)))
+    if so_planos.strip():
+        indices = sorted({int(v) for v in so_planos.split(",") if v.strip()})
+        fora = [i for i in indices if not 0 <= i < len(planos)]
+        if fora:
+            raise ValueError(f"--so-planos fora do intervalo 0..{len(planos) - 1}: {fora}")
 
     with open(video, "rb") as f_vid:
         dados = f_vid.read()
@@ -163,6 +198,9 @@ def main(
     pha_dir = saida_path / "pha"
     pha_dir.mkdir(parents=True, exist_ok=True)
 
+    modelos = sorted({planos[i].get("dougsam_modelo") or dougsam_modelo for i in indices})
+    print("[pesos]", json.dumps(preparar_pesos.remote(modelos), ensure_ascii=False))
+
     fn = (
         executar_plano_nuvem.with_options(gpu=gpu)
         if gpu and gpu != "L40S"
@@ -170,18 +208,29 @@ def main(
     )
 
     tarefas = [
-        (dados, p, max_size, pedaco, dougsam_modelo, warmup, erode, dilate)
-        for p in planos
+        (dados, planos[i], max_size, pedaco, dougsam_modelo, warmup, erode, dilate, so_mascara)
+        for i in indices
     ]
 
-    tempos = []
-    for i, res in enumerate(fn.starmap(tarefas)):
+    if so_mascara:
+        for i, res in zip(indices, list(fn.starmap(tarefas))):
+            (saida_path / f"mask_{i:02d}.png").write_bytes(res["mask_png"])
+            print(json.dumps(res["tempos"], ensure_ascii=False))
+        return
+
+    tempos_path = saida_path / "tempos.json"
+    tempos_antigos: list = []
+    if so_planos.strip() and tempos_path.exists():
+        tempos_antigos = json.loads(tempos_path.read_text(encoding="utf-8"))
+    tempos: list = list(tempos_antigos) + [None] * max(0, len(planos) - len(tempos_antigos))
+    tempos = tempos[: len(planos)]
+
+    for i, res in zip(indices, list(fn.starmap(tarefas))):
         (saida_path / f"mask_{i:02d}.png").write_bytes(res["mask_png"])
         for n, png_bytes in res["alfas"].items():
             (pha_dir / f"{int(n):05d}.png").write_bytes(png_bytes)
-        tempos.append(res["tempos"])
+        tempos[i] = res["tempos"]
 
-    tempos_path = saida_path / "tempos.json"
     with open(tempos_path, "w", encoding="utf-8") as f_out:
-        json.dump(tempos, f_out, indent=2, ensure_ascii=False)
+        json.dump([t for t in tempos if t is not None], f_out, indent=2, ensure_ascii=False)
     print(json.dumps(tempos, indent=2, ensure_ascii=False))

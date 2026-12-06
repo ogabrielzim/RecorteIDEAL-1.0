@@ -1,0 +1,124 @@
+{
+  "video": "examples/raw/03_contra_luz.mp4",
+  "pasta": "examples/recortes/03_contra_luz",
+  "cliques": "examples/cliques/03_contra_luz.json",
+  "resolucao": [
+    1440,
+    1440
+  ],
+  "cor_frente": true,
+  "mascaras": [
+    {
+      "arquivo": "mask_00.png",
+      "plano": 0,
+      "fracao_coberta": 0.5478,
+      "buracos_fechados": 4,
+      "area_buracos_px": 841,
+      "maior_buraco_px": 520,
+      "quadro_clique": 25,
+      "intervalo": [
+        0,
+        46
+      ],
+      "pos_fora_da_mascara": [
+        [
+          1077,
+          562
+        ],
+        [
+          289,
+          740
+        ]
+      ],
+      "neg_dentro_da_mascara": []
+    },
+    {
+      "arquivo": "mask_01.png",
+      "plano": 1,
+      "fracao_coberta": 0.5776,
+      "buracos_fechados": 7,
+      "area_buracos_px": 55059,
+      "maior_buraco_px": 46601,
+      "quadro_clique": 60,
+      "intervalo": [
+        47,
+        72
+      ],
+      "pos_fora_da_mascara": [],
+      "neg_dentro_da_mascara": []
+    },
+    {
+      "arquivo": "mask_02.png",
+      "plano": 2,
+      "fracao_coberta": 0.5508,
+      "buracos_fechados": 2,
+      "area_buracos_px": 2007,
+      "maior_buraco_px": 1982,
+      "quadro_clique": 100,
+      "intervalo": [
+        73,
+        124
+      ],
+      "pos_fora_da_mascara": [
+        [
+          436,
+          770
+        ]
+      ],
+      "neg_dentro_da_mascara": []
+    }
+  ],
+  "sequencia": {
+    "quadros_video": 125,
+    "quadros_esperados": 125,
+    "quadros_alfa": 125,
+    "faltantes": [],
+    "buracos_internos": {
+      "quadros_com_buraco_erro": 13,
+      "maior_buraco_erro_px": 390,
+      "quadro_maior_buraco_erro": 92,
+      "quadros_com_buraco_em_movimento": 106,
+      "maior_buraco_em_movimento_px": 5187,
+      "quadros_com_vao_persistente": 125,
+      "maior_vao_persistente_px": 65128,
+      "nota": "erro = buraco que os vizinhos cobrem com o vídeo parado ali; em_movimento = abre/fecha junto com movimento real (pernas, mãos); persistente = vão estável, normalmente fundo real entre braço/cabelo"
+    },
+    "salto_temporal": {
+      "metrica": "1 - IoU(alfa>127) entre quadros vizinhos",
+      "mean_diff": 0.0249,
+      "max_diff": 0.07,
+      "quadro_max_diff": 63,
+      "mediana": 0.0211,
+      "nao_explicado_medio": 0.0018,
+      "nao_explicado_max": 0.0056,
+      "quadro_nao_explicado_max": 58,
+      "nota_nao_explicado": "fração (sobre a união) de pixels que trocaram pessoa<->fundo onde o vídeo não mudou (|ΔY| < 6)",
+      "suspeitos": []
+    },
+    "meio_tom": {
+      "fracao_media_quadro": 0.0274,
+      "fracao_media_pessoa": 0.0487
+    }
+  },
+  "status": "WARN",
+  "alertas": [
+    "mask_00: 2 clique(s) positivo(s) fora da máscara [[1077, 562], [289, 740]]",
+    "mask_01: buraco fechado de 46601 px (confira se é vão real de fundo ou se falta clique positivo)",
+    "mask_02: 1 clique(s) positivo(s) fora da máscara [[436, 770]]"
+  ],
+  "painel": {
+    "arquivo": "qa_erros.jpg",
+    "quadros_criticos": [
+      58,
+      63,
+      53,
+      49
+    ],
+    "quadro_pior_borda": 3,
+    "janela_pior_borda": [
+      103,
+      500,
+      240
+    ]
+  }
+}

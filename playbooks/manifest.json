@@ -1,12 +1,12 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "name": "recorte-ideal",
   "workflow_name": "RECORTE PERFEITO",
   "description": "Playbook plugável de rotoscopia de pessoas em vídeo real com alfa 8 bits (fios de cabelo, barba, mãos e roupas) usando DougSam 1.0 + RecorteIDEAL 1.0 + recorte_util.py.",
   "engines": {
     "segmentation": {
       "name": "DougSam 1.0",
-      "role": "Máscara binária inicial a partir de cliques positivos/negativos em 1 quadro nítido (~2 s)",
+      "role": "Máscara binária inicial a partir de cliques positivos/negativos em 1 quadro nítido (float32, refinamento em 2 passos: multimáscara -> melhor IoU -> mask_input)",
       "license": "Apache-2.0",
       "commercial_use": "allowed",
       "path": "engines/DougSam1.0"
@@ -22,7 +22,7 @@
     },
     "assembly": {
       "name": "FFmpeg + recorte_util.py",
-      "role": "Detecção de planos de câmera, grade de coordenadas, --niveis opcionais, ProRes 4444, prévia magenta e folha QA",
+      "role": "Detecção de planos de câmera, grade de coordenadas, --niveis opcionais, anti-halo --cor-frente, ProRes 4444, prévia magenta, folha e auditoria qa (qa_report.json + qa_erros.jpg)",
       "runs_on": "local_cpu",
       "path": "scripts/recorte_util.py"
     }
@@ -39,25 +39,64 @@
     },
     "run_modal_cloud": {
       "cmd": "modal run scripts/recorte_nuvem.py --video {video} --cliques {cliques_json} --saida {saida_dir} --max-size {max_size} --pedaco {pedaco}",
-      "gpus_supported": ["L40S", "A10G", "T4"],
+      "gpus_supported": [
+        "L40S",
+        "A10G",
+        "T4"
+      ],
       "defaults": {
         "max_size": 1080,
-        "pedaco": 600
+        "pedaco": 600,
+        "dougsam_modelo": "tiny"
+      },
+      "optional_flags": {
+        "fine_hair_backlight": "--dougsam-modelo large --max-size -1",
+        "masks_only_preview": "--so-mascara",
+        "rerun_some_shots": "--so-planos {indices}",
+        "gpu": "--gpu L40S"
       }
     },
     "run_local": {
       "cmd": "python3 scripts/recorte_local.py --video {video} --cliques {cliques_json} --saida {saida_dir} --max-size {max_size} --pedaco {pedaco}",
-      "backends_supported": ["cuda", "mps", "cpu"],
+      "backends_supported": [
+        "cuda",
+        "mps",
+        "cpu"
+      ],
       "defaults": {
         "max_size": 1080,
-        "pedaco": 600
+        "pedaco": 600,
+        "dougsam_modelo": "tiny"
       }
     },
     "assemble": {
       "cmd": "python3 scripts/recorte_util.py montar {video} {saida_dir}",
       "optional_flags": {
         "fundo": "--fundo 255,0,255",
-        "niveis_hard_edge_only": "--niveis 0.35,0.65"
+        "niveis_hard_edge_only": "--niveis 0.35,0.65",
+        "verde": "--verde",
+        "cor_frente_anti_halo": "--cor-frente"
+      }
+    },
+    "qa": {
+      "cmd": "python3 scripts/recorte_util.py qa {video} {saida_dir} --cliques {cliques_json}",
+      "optional_flags": {
+        "cor_frente": "--cor-frente"
+      },
+      "outputs": [
+        "qa_report.json",
+        "qa_erros.jpg"
+      ],
+      "exit_codes": {
+        "0": "PASS ou WARN (ler alertas no painel)",
+        "2": "FAIL (bloqueia entrega)"
+      },
+      "note": "Numa pasta só com mask_NN.png (saída de --so-mascara) gera apenas a Seção A para conferir cliques."
+    },
+    "showcase_board": {
+      "cmd": "python3 scripts/recorte_util.py vitrine {manifest_json} {saida_png} --modo {verde|magenta|niveis}",
+      "optional_flags": {
+        "cor_frente": "--cor-frente (ou \"cor_frente\": true por take no manifesto)"
       }
     },
     "plug_agent": {
@@ -73,7 +112,12 @@
       "description": "Lista com exatamente 1 item por plano de câmera contínuo (nunca cruzar corte de câmera).",
       "items": {
         "type": "object",
-        "required": ["inicio", "fim", "quadro", "pos"],
+        "required": [
+          "inicio",
+          "fim",
+          "quadro",
+          "pos"
+        ],
         "properties": {
           "inicio": {
             "type": "integer",
@@ -97,7 +141,9 @@
               "type": "array",
               "minItems": 2,
               "maxItems": 2,
-              "items": { "type": "number" }
+              "items": {
+                "type": "number"
+              }
             },
             "description": "Coordenadas [x, y] em pixels da fonte sobre a pessoa (rosto, cabelo, tronco, roupas, alças, mãos)."
           },
@@ -107,7 +153,9 @@
               "type": "array",
               "minItems": 2,
               "maxItems": 2,
-              "items": { "type": "number" }
+              "items": {
+                "type": "number"
+              }
             },
             "description": "Coordenadas [x, y] em pixels da fonte sobre intrusos/objetos colados e fundo próximo ao cabelo."
           },
@@ -115,8 +163,39 @@
             "type": "array",
             "minItems": 4,
             "maxItems": 4,
-            "items": { "type": "number" },
+            "items": {
+              "type": "number"
+            },
             "description": "Bounding box opcional [x0, y0, x1, y1] para desambiguar pessoas parecidas."
+          },
+          "erode": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Override por plano do raio de erosão da máscara inicial (cabelo fino/contraluz: 4)."
+          },
+          "dilate": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Override por plano do raio de dilatação da máscara inicial (cabelo fino/contraluz: 16)."
+          },
+          "warmup": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Override por plano das iterações de warmup do RecorteIDEAL 1.0."
+          },
+          "dougsam_modelo": {
+            "type": "string",
+            "enum": [
+              "tiny",
+              "small",
+              "base_plus",
+              "large"
+            ],
+            "description": "Override por plano do porte do DougSam 1.0."
+          },
+          "max_size": {
+            "type": "integer",
+            "description": "Override por plano do menor lado no matting (-1 = nativo)."
           }
         }
       }
@@ -126,18 +205,78 @@
       "description": "Telemetria de inferência retornada por plano.",
       "items": {
         "type": "object",
-        "required": ["plano", "quadros", "segundos", "motor"],
+        "required": [
+          "plano",
+          "quadro_clique",
+          "quadros",
+          "segundos_total"
+        ],
         "properties": {
           "plano": {
             "type": "array",
             "minItems": 2,
             "maxItems": 2,
-            "items": { "type": "integer" }
+            "items": {
+              "type": "integer"
+            }
           },
-          "quadros": { "type": "integer", "minimum": 1 },
-          "segundos": { "type": "number", "minimum": 0 },
-          "motor": { "type": "string" },
-          "vram_pico_gb": { "type": "number", "minimum": 0 }
+          "quadro_clique": {
+            "type": "integer"
+          },
+          "quadros": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "segundos_dougsam": {
+            "type": "number",
+            "minimum": 0
+          },
+          "segundos_recorteideal": {
+            "type": "number",
+            "minimum": 0
+          },
+          "segundos_total": {
+            "type": "number",
+            "minimum": 0
+          },
+          "vram_pico_gb": {
+            "type": "number",
+            "minimum": 0
+          },
+          "dispositivo": {
+            "type": "string"
+          },
+          "dougsam_modelo": {
+            "type": "string"
+          },
+          "dougsam_precisao": {
+            "type": "string"
+          },
+          "dougsam_iou": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "IoU previsto no passo 1 (melhor multimáscara) e no passo 2 (refino)."
+          },
+          "dougsam_area_px": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "max_size": {
+            "type": "integer"
+          },
+          "warmup": {
+            "type": "integer"
+          },
+          "erode": {
+            "type": "integer"
+          },
+          "dilate": {
+            "type": "integer"
+          }
         }
       }
     }
@@ -147,9 +286,12 @@
     "alpha_tightened": "pha_niveis/NNNNN.png (optional, created only when --niveis is passed; never for loose hair)",
     "initial_masks": "mask_NN.png (DougSam 1.0 binary mask at click frame per shot; mandatory review before montar)",
     "metrics": "tempos.json",
-    "prores_alpha": "pessoa.mov (ProRes 4444 yuva444p10le, source pixels + alpha)",
+    "prores_alpha": "pessoa.mov (ProRes 4444 yuva444p10le, source pixels — or clean foreground color F with --cor-frente, BT.709 — + alpha)",
     "magenta_preview": "previa.mp4 (H.264 over #FF00FF magenta background for QA)",
-    "qa_contact_sheet": "folha.jpg (10 sampled frames + 2x zoom on 300px worst semi-transparent edge)"
+    "qa_contact_sheet": "folha.jpg (10 sampled frames + 2x zoom on 300px worst semi-transparent edge)",
+    "green_preview": "previa_verde.mp4 (H.264 over #78FF9B, with --verde)",
+    "qa_report": "qa_report.json (per-mask holes/click checks; pha/ missing frames, error vs persistent holes, 1-IoU temporal jump, motion-unexplained jump, half-tone fraction, status PASS/WARN/FAIL + alertas)",
+    "qa_panel": "qa_erros.jpg (A: clicks over each mask_NN.png; B: 4 critical frames original|magenta|alpha; C: worst edge 2.5x zoom over green, magenta, black and white)"
   },
   "inviolable_rules": [
     "Sempre partir do bruto sem legenda ou grafismo queimado.",
@@ -157,29 +299,49 @@
     "Sempre escolher quadro nítido com pessoa inteira; marcar roupas, alças, mãos e massas de cabelo como positivos e fundo/intrusos próximos como negativos.",
     "Sempre conferir mask_NN.png antes da montagem final.",
     "Nunca usar _fgr.mp4 composto sobre verde — sempre compor fonte + alfa (pessoa.mov ou alphamerge).",
-    "Nunca aplicar --niveis em cabelo solto (corta os fios)."
+    "Nunca aplicar --niveis em cabelo solto (corta os fios).",
+    "Em mudança forte de pose/silhueta/luz dentro do plano, dividir em sub-planos e usar --dougsam-modelo large --max-size -1.",
+    "Nunca colocar clique negativo perto de mecha solta de cabelo; positivos no próprio fio.",
+    "Cabelo fino/contraluz/fundo contrastante: montar com --cor-frente (anti-halo) em vez de --niveis.",
+    "Rodar recorte_util.py qa e ler qa_erros.jpg inteiro antes de entregar; FAIL bloqueia."
   ],
   "recipes": {
     "texto_atras_do_corpo": {
       "file": "playbooks/recipes/texto-atras-do-corpo.md",
-      "use_cases": ["palavra-tese atrás do corpo", "título atrás da cabeça", "tipografia editorial"],
+      "use_cases": [
+        "palavra-tese atrás do corpo",
+        "título atrás da cabeça",
+        "tipografia editorial"
+      ],
       "allow_niveis": "conditional_hard_edge_only",
       "recommended_niveis": "0.35,0.65"
     },
     "tela_dividida_cabeca_cruzando": {
       "file": "playbooks/recipes/tela-dividida-cabeca-cruzando.md",
-      "use_cases": ["cabeça cruzando emenda de tela dividida", "split-screen com profundidade", "ombros rompendo moldura"],
+      "use_cases": [
+        "cabeça cruzando emenda de tela dividida",
+        "split-screen com profundidade",
+        "ombros rompendo moldura"
+      ],
       "allow_niveis": false
     },
     "objeto_3d_atras_da_pessoa": {
       "file": "playbooks/recipes/objeto-3d-atras-da-pessoa.md",
-      "use_cases": ["render 3D Blender atrás da pessoa", "WebGL/Three.js orbitando", "palavras 3D com paralaxe"],
+      "use_cases": [
+        "render 3D Blender atrás da pessoa",
+        "WebGL/Three.js orbitando",
+        "palavras 3D com paralaxe"
+      ],
       "allow_niveis": false,
       "preferred_output": "pessoa.mov"
     },
     "troca_e_desfoque_de_fundo": {
       "file": "playbooks/recipes/troca-e-desfoque-de-fundo.md",
-      "use_cases": ["troca de cenário", "desfoque bokeh de fundo", "palco escuro / relighting"],
+      "use_cases": [
+        "troca de cenário",
+        "desfoque bokeh de fundo",
+        "palco escuro / relighting"
+      ],
       "allow_niveis": false
     }
   },

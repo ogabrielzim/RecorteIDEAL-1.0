@@ -4,8 +4,14 @@
 Subcomandos:
     python3 scripts/recorte_util.py planos  <video> <cliques.json> [--limiar 0.35]
     python3 scripts/recorte_util.py grade   <video> <quadro> <grade.jpg>
-    python3 scripts/recorte_util.py montar  <video> <pasta_recorte> [--fundo 255,0,255] [--niveis 0.35,0.65] [--verde] [--pular-mov]
-    python3 scripts/recorte_util.py vitrine <itens_ou_manifest.json> <saida.png> [--modo verde|magenta|niveis] [--quadro-meio]
+    python3 scripts/recorte_util.py montar  <video> <pasta_recorte> [--fundo 255,0,255] [--niveis 0.35,0.65] [--verde] [--pular-mov] [--cor-frente]
+    python3 scripts/recorte_util.py vitrine <itens_ou_manifest.json> <saida.png> [--modo verde|magenta|niveis] [--quadro-meio] [--cor-frente]
+    python3 scripts/recorte_util.py qa      <video> <pasta_recorte> [--cliques cliques.json] [--cor-frente]
+
+`--cor-frente` (anti-halo): estima a cor limpa de primeiro plano F na faixa semitransparente
+(0 < alfa < 0.95) puxando a cor dos pixels opacos vizinhos (alfa >= 0.92) por blur gaussiano
+normalizado multi-escala (raios 4, 12, 28 px em cascata). Pixels com alfa >= 0.95 ficam intactos.
+Remove o halo claro de céu e o halo escuro/marrom de fundo sem cortar fios.
 """
 
 from __future__ import annotations
@@ -142,6 +148,89 @@ def _aplicar_niveis(alfa_u8, lo: float, hi: float):
     return np.round(out * 255.0).astype(np.uint8)
 
 
+RAIOS_COR_FRENTE = (4, 12, 28)
+
+
+def _blur_normalizado(img, peso, raio: float):
+    """Blur gaussiano normalizado (sum(G*img*w)/sum(G*w)); raios grandes rodam em 1/4 de resolução."""
+    import cv2
+    import numpy as np
+
+    h, w = peso.shape[:2]
+    fator = 4 if raio >= 10 else 1
+    if fator > 1:
+        pq = (max(1, w // fator), max(1, h // fator))
+        img_s = cv2.resize(img * peso[..., None], pq, interpolation=cv2.INTER_AREA)
+        w_s = cv2.resize(peso, pq, interpolation=cv2.INTER_AREA)
+        sig = raio / fator
+        num = cv2.GaussianBlur(img_s, (0, 0), sig)
+        den = cv2.GaussianBlur(w_s, (0, 0), sig)
+        num = cv2.resize(num, (w, h), interpolation=cv2.INTER_LINEAR)
+        den = cv2.resize(den, (w, h), interpolation=cv2.INTER_LINEAR)
+    else:
+        num = cv2.GaussianBlur(img * peso[..., None], (0, 0), raio)
+        den = cv2.GaussianBlur(peso, (0, 0), raio)
+    return num, np.maximum(den, 0.0)
+
+
+def estimar_cor_frente(frame_bgr, alfa_u8, raios: Sequence[float] = RAIOS_COR_FRENTE):
+    """Estimativa limpa da cor de primeiro plano F (anti-halo) para compor com o alfa.
+
+    - Pesos: pixels opacos (alfa >= 0.92).
+    - Cascata multi-escala: usa o menor raio com suporte opaco suficiente; os demais caem
+      no raio seguinte (4 -> 12 -> 28 px).
+    - Fios isolados (sem suporte opaco nos raios 4/12, ex. mecha solta no céu): a cor vizinha
+      fica longe demais; nesses pixels F vem da "desmistura" I = a*F + (1-a)*B, com o fundo B
+      estimado pelo mesmo blur normalizado sobre os pixels de fundo (alfa <= 0.05).
+    - Mescla: alfa >= 0.95 mantém o pixel original intacto; entre 0.80 e 0.95 transição
+      suave; abaixo de 0.80 usa F (sem contaminação do céu/fundo).
+    """
+    import numpy as np
+
+    img = frame_bgr.astype(np.float32)
+    a = alfa_u8.astype(np.float32) / 255.0
+    faixa = (a > 0.0) & (a < 0.95)
+    if not np.any(faixa):
+        return frame_bgr.copy()
+    peso = (a >= 0.92).astype(np.float32)
+    if float(peso.sum()) < 1.0:
+        return frame_bgr.copy()
+
+    est = img.copy()
+    preenchido = np.zeros(a.shape, dtype=bool)
+    perto = np.zeros(a.shape, dtype=bool)  # suporte opaco nos raios pequenos
+    for i, r in enumerate(raios):
+        num, den = _blur_normalizado(img, peso, float(r))
+        limiar = 1e-4 if i == len(raios) - 1 else 0.02
+        ok = (den > limiar) & ~preenchido
+        est[ok] = num[ok] / den[ok][:, None]
+        preenchido |= ok
+        if i < len(raios) - 1:
+            perto |= ok
+
+    isolado = faixa & ~perto
+    if np.any(isolado):
+        peso_bg = (a <= 0.05).astype(np.float32)
+        bg = img.copy()
+        bg_ok = np.zeros(a.shape, dtype=bool)
+        for r in (8, 24, 64):
+            num, den = _blur_normalizado(img, peso_bg, float(r))
+            ok = (den > 0.05) & ~bg_ok
+            bg[ok] = num[ok] / den[ok][:, None]
+            bg_ok |= ok
+        a3 = np.maximum(a, 0.05)[..., None]
+        desmist = np.clip((img - (1.0 - a3) * bg) / a3, 0.0, 255.0)
+        # Confiável com alfa moderado; com alfa muito baixo mantém a estimativa por vizinhança
+        wu = (np.clip((a - 0.10) / 0.30, 0.0, 1.0) * (isolado & bg_ok))[..., None]
+        sem_viz = (isolado & ~preenchido)[..., None]
+        base = np.where(sem_viz, desmist, est)
+        est = base * (1.0 - wu) + desmist * wu
+
+    t = np.clip((a - 0.80) / 0.15, 0.0, 1.0)[..., None]  # 1 = original
+    out = img * t + est * (1.0 - t)
+    return np.clip(np.round(out), 0, 255).astype(np.uint8)
+
+
 # ---------------------------------------------------------------------------
 # Subcomando 1: planos
 # ---------------------------------------------------------------------------
@@ -261,6 +350,106 @@ def _renderizar_previa_mp4(
     )
 
 
+def _iterar_quadros_rgb(video: str, a: int, b: int, w: int, h: int):
+    """Decodifica os quadros [a..b] do vídeo como RGB24 (matriz BT.709, faixa TV) via FFmpeg."""
+    import numpy as np
+
+    proc = subprocess.Popen(
+        [
+            "ffmpeg", "-v", "error", "-i", video,
+            "-vf", f"select='between(n\\,{a}\\,{b})',scale=in_color_matrix=bt709:in_range=tv,format=rgb24",
+            "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+        ],
+        stdout=subprocess.PIPE,
+    )
+    tam = w * h * 3
+    try:
+        for _ in range(a, b + 1):
+            buf = proc.stdout.read(tam)
+            if len(buf) < tam:
+                break
+            yield np.frombuffer(buf, np.uint8).reshape(h, w, 3)
+    finally:
+        proc.stdout.close()
+        proc.wait()
+
+
+def _montar_cor_frente(
+    video: str,
+    pasta_p: Path,
+    pha_nome: str,
+    have: set,
+    a: int,
+    b: int,
+    w: int,
+    h: int,
+    fps: float,
+    fundo: Tuple[int, int, int],
+    verde: bool,
+    pular_mov: bool,
+) -> List[str]:
+    """Codifica pessoa.mov / previa.mp4 / previa_verde.mp4 com a cor de frente F (anti-halo).
+
+    Um único FFmpeg recebe RGBA (F + alfa) por stdin e gera as saídas com `split`;
+    conversão RGB<->YUV sempre em BT.709 para casar com a decodificação.
+    """
+    import cv2
+    import numpy as np
+
+    saidas: List[Tuple[str, str, List[str]]] = []  # (rótulo, caminho, args de codificação)
+    grafos: List[str] = []
+    rotulos_split: List[str] = []
+    tag = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
+    if not pular_mov:
+        rotulos_split.append("m")
+        grafos.append("[m]scale=out_color_matrix=bt709:out_range=tv,format=yuva444p10le[omov]")
+        saidas.append(("omov", str(pasta_p / "pessoa.mov"),
+                       ["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-vendor", "apl0"] + tag))
+    cores = [("p", fundo, str(pasta_p / "previa.mp4"))]
+    if verde:
+        cores.append(("g", VERDE_STUDIO_RGB, str(pasta_p / "previa_verde.mp4")))
+    for rot, cor, destino in cores:
+        rotulos_split.append(rot)
+        cor_hex = "0x%02X%02X%02X" % tuple(cor)
+        grafos.append(
+            f"color=c={cor_hex}:s={w}x{h}:r={fps}[bg{rot}];"
+            f"[bg{rot}][{rot}]overlay=shortest=1:format=rgb,"
+            f"scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[o{rot}]"
+        )
+        saidas.append((f"o{rot}", destino, ["-c:v", "libx264", "-crf", "18"] + tag))
+
+    split = f"[0:v]split={len(rotulos_split)}" + "".join(f"[{r}]" for r in rotulos_split)
+    cmd = [
+        "ffmpeg", "-v", "error", "-y",
+        "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{w}x{h}", "-r", f"{fps}", "-i", "-",
+        "-filter_complex", ";".join([split] + grafos),
+    ]
+    for rot, destino, enc in saidas:
+        cmd += ["-map", f"[{rot}]"] + enc + ["-an", destino]
+
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    try:
+        n = a
+        for rgb in _iterar_quadros_rgb(video, a, b, w, h):
+            if n in have:
+                al = cv2.imread(str(pasta_p / pha_nome / f"{n:05d}.png"), cv2.IMREAD_GRAYSCALE)
+                if al.shape[:2] != (h, w):
+                    al = cv2.resize(al, (w, h), interpolation=cv2.INTER_CUBIC)
+            else:
+                al = np.zeros((h, w), np.uint8)
+            frente = estimar_cor_frente(rgb, al)  # canal a canal: a ordem RGB/BGR é indiferente
+            proc.stdin.write(np.dstack([frente, al]).tobytes())
+            n += 1
+    finally:
+        proc.stdin.close()
+        ret = proc.wait()
+    if ret != 0:
+        raise RuntimeError(f"FFmpeg falhou ({ret}) ao montar com --cor-frente")
+    if n != b + 1:
+        raise RuntimeError(f"Decodificação parou no quadro {n} (esperado até {b})")
+    return [d + (" (--cor-frente)" if d.endswith(".mov") else "") for _, d, _ in saidas]
+
+
 def montar(
     video: str,
     pasta: str,
@@ -268,8 +457,13 @@ def montar(
     niveis: Optional[Tuple[float, float]] = None,
     verde: bool = False,
     pular_mov: bool = False,
+    cor_frente: bool = False,
 ) -> None:
-    """Monta pessoa.mov (ProRes 4444 com alfa), prévias MP4 e folha.jpg de QA."""
+    """Monta pessoa.mov (ProRes 4444 com alfa), prévias MP4 e folha.jpg de QA.
+
+    Com `cor_frente=True`, a cor RGB das saídas na faixa semitransparente vem de
+    `estimar_cor_frente` (anti-halo); o alfa não muda.
+    """
     import cv2
     import numpy as np
 
@@ -342,7 +536,11 @@ def montar(
 
         gerados: List[str] = []
 
-        if not pular_mov:
+        if cor_frente:
+            gerados += _montar_cor_frente(
+                video, pasta_p, pha_nome, set(nums), a, b, w, h, fps, fundo, verde, pular_mov
+            )
+        if not cor_frente and not pular_mov:
             mov_path = str(pasta_p / "pessoa.mov")
             subprocess.run(
                 base
@@ -365,10 +563,11 @@ def montar(
             gerados.append(f"{mov_path} ({b - a + 1} quadros, a partir do quadro {a})")
 
         previa_path = str(pasta_p / "previa.mp4")
-        _renderizar_previa_mp4(base, sel, fps, w, h, fundo, previa_path)
-        gerados.append(previa_path)
+        if not cor_frente:
+            _renderizar_previa_mp4(base, sel, fps, w, h, fundo, previa_path)
+            gerados.append(previa_path)
 
-        if verde:
+        if verde and not cor_frente:
             previa_verde_path = str(pasta_p / "previa_verde.mp4")
             _renderizar_previa_mp4(base, sel, fps, w, h, VERDE_STUDIO_RGB, previa_verde_path)
             gerados.append(previa_verde_path)
@@ -391,7 +590,7 @@ def montar(
             al = cv2.imread(str(pasta_p / pha_nome / f"{n:05d}.png"), cv2.IMREAD_GRAYSCALE)
             if al.shape[:2] != (h, w):
                 al = cv2.resize(al, (w, h), interpolation=cv2.INTER_CUBIC)
-            c = _compor_bgr(f, al, fundo)
+            c = _compor_bgr(estimar_cor_frente(f, al) if cor_frente else f, al, fundo)
             x0, y0, win = _encontrar_janela_pior_borda(al, 300)
 
             full = np.hstack(
@@ -579,8 +778,13 @@ def vitrine(
     saida: str,
     modo: str = "verde",
     quadro_meio: bool = False,
+    cor_frente: bool = False,
 ) -> None:
-    """Gera prancha visual side-by-side (estilo paper moderno) dos takes recortados."""
+    """Gera prancha visual side-by-side (estilo paper moderno) dos takes recortados.
+
+    `cor_frente=True` (ou `"cor_frente": true` no item do manifesto) compõe com a cor de
+    frente anti-halo de `estimar_cor_frente`.
+    """
     import cv2
     import numpy as np
     from PIL import Image, ImageDraw
@@ -646,12 +850,15 @@ def vitrine(
 
         niv = item.get("niveis") or [0.35, 0.65]
         lo, hi = float(niv[0]), float(niv[1])
+        usa_cf = bool(cor_frente or item.get("cor_frente"))
+        frente_bgr = estimar_cor_frente(frame_bgr, al) if usa_cf else frame_bgr
 
         registros.append(
             {
                 "titulo": titulo,
                 "subtitulo": subtitulo,
                 "frame_bgr": frame_bgr,
+                "frente_bgr": frente_bgr,
                 "frame_rgb": cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB),
                 "al": al,
                 "niveis": (lo, hi),
@@ -754,7 +961,7 @@ def vitrine(
         h, w = reg["h"], reg["w"]
         lo, hi = reg["niveis"]
 
-        comp_suave_bgr = _compor_bgr(frame_bgr, al, fundo_cor)
+        comp_suave_bgr = _compor_bgr(reg["frente_bgr"], al, fundo_cor)
         comp_suave_rgb = cv2.cvtColor(comp_suave_bgr, cv2.COLOR_BGR2RGB)
         alfa_rgb = cv2.cvtColor(al, cv2.COLOR_GRAY2RGB)
 
@@ -793,7 +1000,7 @@ def vitrine(
         else:
             # modo == "niveis": Original | Alfa Suave (cabelo) | Alfa --niveis (borda seca) | Zoom split
             al_niv = _aplicar_niveis(al, lo, hi)
-            comp_niv_rgb = cv2.cvtColor(_compor_bgr(frame_bgr, al_niv, fundo_cor), cv2.COLOR_BGR2RGB)
+            comp_niv_rgb = cv2.cvtColor(_compor_bgr(reg["frente_bgr"], al_niv, fundo_cor), cv2.COLOR_BGR2RGB)
             cel2, _ = _ajustar_celula_rgb(comp_suave_rgb, col_w, cell_h)
             cel3, _ = _ajustar_celula_rgb(comp_niv_rgb, col_w, cell_h)
 
@@ -827,6 +1034,464 @@ def vitrine(
 
 
 # ---------------------------------------------------------------------------
+# Subcomando 5: qa (auditoria métrica + painel visual qa_erros.jpg)
+# ---------------------------------------------------------------------------
+QA_AREA_MIN_BURACO = 25          # px: buracos menores são ruído de borda
+QA_FRAC_BURACO_FAIL = 0.0010     # buraco transitório >= 0.10% do quadro -> FAIL
+QA_FRAC_BURACO_WARN = 0.0002     # buraco transitório >= 0.02% do quadro -> WARN
+QA_DELTA_ESTATICO = 6           # |ΔY| (0..255, luma com blur 5x5) abaixo disso = vídeo parado
+QA_SALTO_NE_FAIL = 0.030         # pixels que viraram pessoa<->fundo sem o vídeo mudar (sobre a união)
+QA_SALTO_NE_WARN = 0.012
+
+
+def _buracos_fechados(binaria, area_min: int = QA_AREA_MIN_BURACO):
+    """Componentes de fundo totalmente cercados pela pessoa (não tocam a borda do quadro)."""
+    import cv2
+    import numpy as np
+
+    fundo = (binaria == 0).astype(np.uint8)
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(fundo, connectivity=4)
+    h, w = binaria.shape[:2]
+    comps = []
+    for i in range(1, n):
+        x, y, cw, ch, area = stats[i]
+        if area < area_min:
+            continue
+        if x == 0 or y == 0 or x + cw >= w or y + ch >= h:
+            continue  # toca a borda: é fundo aberto, não buraco
+        comps.append((i, int(area), (int(x), int(y), int(cw), int(ch))))
+    return comps, lab
+
+
+def _ler_cliques(cliques: Optional[str]) -> List[Dict[str, Any]]:
+    if not cliques:
+        return []
+    with open(cliques, "r", encoding="utf-8") as f:
+        raw = json.load(f)
+    return [raw] if isinstance(raw, dict) else list(raw)
+
+
+def _desenhar_cliques(img_bgr, plano: Dict[str, Any], escala: float = 1.0):
+    import cv2
+
+    r = max(6, int(round(14 * escala)))
+    esp = max(2, int(round(4 * escala)))
+    caixa = plano.get("caixa")
+    if caixa:
+        x0, y0, x1, y1 = [int(round(v * escala)) for v in caixa]
+        cv2.rectangle(img_bgr, (x0, y0), (x1, y1), (0, 220, 255), esp)
+    for x, y in plano.get("pos") or []:
+        c = (int(round(x * escala)), int(round(y * escala)))
+        cv2.circle(img_bgr, c, r + esp, (0, 0, 0), esp + 2)
+        cv2.circle(img_bgr, c, r, (0, 230, 0), esp)
+        cv2.circle(img_bgr, c, max(2, esp), (0, 230, 0), -1)
+    for x, y in plano.get("neg") or []:
+        cx, cy = int(round(x * escala)), int(round(y * escala))
+        for cor, e in (((0, 0, 0), esp + 3), ((0, 0, 255), esp)):
+            cv2.line(img_bgr, (cx - r, cy - r), (cx + r, cy + r), cor, e)
+            cv2.line(img_bgr, (cx - r, cy + r), (cx + r, cy - r), cor, e)
+    return img_bgr
+
+
+def _overlay_mascara(frame_bgr, mask_u8):
+    """Overlay ciano semitransparente dentro da máscara + contorno magenta."""
+    import cv2
+    import numpy as np
+
+    out = frame_bgr.astype(np.float32)
+    m = mask_u8 > 127
+    ciano = np.array([255, 255, 0], np.float32)  # BGR
+    out[m] = out[m] * 0.55 + ciano * 0.45
+    out = np.clip(out, 0, 255).astype(np.uint8)
+    contornos, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
+    cv2.drawContours(out, contornos, -1, (255, 0, 255), 3)
+    return out
+
+
+def _rotular(img_bgr, texto: str, tamanho: float = 0.9):
+    """Rótulo com contorno (PIL, suporta acentos) no canto superior esquerdo."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    im = Image.fromarray(img_bgr[..., ::-1])
+    d = ImageDraw.Draw(im)
+    fonte = _carregar_fonte(int(round(30 * tamanho)), negrito=True)
+    d.text((12, 10), texto, fill=(255, 255, 255), font=fonte, stroke_width=3, stroke_fill=(0, 0, 0))
+    return np.ascontiguousarray(np.array(im)[..., ::-1])
+
+
+def _faixa_titulo(largura: int, texto: str, sub: str = "", altura: int = 70):
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    im = Image.new("RGB", (largura, altura), (15, 23, 42))
+    d = ImageDraw.Draw(im)
+    d.text((20, 10), texto, fill=(255, 255, 255), font=_carregar_fonte(28, negrito=True))
+    if sub:
+        d.text((20, 44), sub, fill=(148, 163, 184), font=_carregar_fonte(17))
+    return np.array(im)[..., ::-1].copy()
+
+
+def qa(
+    video: str,
+    pasta: str,
+    cliques: Optional[str] = None,
+    cor_frente: bool = False,
+) -> Dict[str, Any]:
+    """Audita um recorte: gera `<pasta>/qa_report.json` e `<pasta>/qa_erros.jpg`."""
+    import cv2
+    import numpy as np
+
+    pasta_p = Path(pasta)
+    fs = sorted(glob.glob(str(pasta_p / "pha" / "*.png")))
+    planos_clq = _ler_cliques(cliques)
+    n_video = _probe_frame_count(video)
+    f0 = _ler_quadro_bgr(video, 0)
+    h, w = f0.shape[:2]
+    area_quadro = float(h * w)
+
+    alertas: List[str] = []
+    falhas: List[str] = []
+
+    # ---------------- Máscaras do DougSam 1.0 ----------------
+    mascaras = []
+    mask_files = sorted(glob.glob(str(pasta_p / "mask_*.png")))
+    for mf in mask_files:
+        m = cv2.imread(mf, cv2.IMREAD_GRAYSCALE)
+        if m.shape[:2] != (h, w):
+            m = cv2.resize(m, (w, h), interpolation=cv2.INTER_NEAREST)
+        bin_m = (m > 127).astype(np.uint8)
+        comps, _ = _buracos_fechados(bin_m)
+        idx = int(Path(mf).stem.split("_")[-1])
+        info = {
+            "arquivo": Path(mf).name,
+            "plano": idx,
+            "fracao_coberta": round(float(bin_m.mean()), 4),
+            "buracos_fechados": len(comps),
+            "area_buracos_px": int(sum(c[1] for c in comps)),
+            "maior_buraco_px": int(max([c[1] for c in comps], default=0)),
+        }
+        if idx < len(planos_clq):
+            pl = planos_clq[idx]
+            info.update({"quadro_clique": int(pl["quadro"]), "intervalo": [int(pl["inicio"]), int(pl["fim"])]})
+            # Cliques positivos devem cair dentro e negativos fora da máscara
+            fora = [p for p in pl.get("pos") or [] if bin_m[min(h - 1, int(p[1])), min(w - 1, int(p[0]))] == 0]
+            dentro = [p for p in pl.get("neg") or [] if bin_m[min(h - 1, int(p[1])), min(w - 1, int(p[0]))] == 1]
+            info["pos_fora_da_mascara"] = fora
+            info["neg_dentro_da_mascara"] = dentro
+            if fora:
+                alertas.append(f"mask_{idx:02d}: {len(fora)} clique(s) positivo(s) fora da máscara {fora}")
+            if dentro:
+                alertas.append(f"mask_{idx:02d}: {len(dentro)} clique(s) negativo(s) dentro da máscara {dentro}")
+        if info["maior_buraco_px"] >= QA_FRAC_BURACO_FAIL * area_quadro:
+            alertas.append(
+                f"mask_{idx:02d}: buraco fechado de {info['maior_buraco_px']} px "
+                "(confira se é vão real de fundo ou se falta clique positivo)"
+            )
+        mascaras.append(info)
+
+    # ---------------- Sequência pha/ ----------------
+    if not fs:
+        # Modo prévia (`recorte_nuvem.py --so-mascara`): só a conferência de cliques/máscaras
+        if not mask_files:
+            raise SystemExit(f"nada em {pasta_p / 'pha'} nem mask_*.png em {pasta_p}")
+        L = 2400
+        secoes = [_faixa_titulo(L, f"QA (prévia de máscaras) · {pasta_p.name}",
+                                "sem pha/: só a Seção A · " + ("; ".join(alertas[:2]) if alertas else "cliques coerentes"))]
+        for mf in mask_files:
+            idx = int(Path(mf).stem.split("_")[-1])
+            pl = planos_clq[idx] if idx < len(planos_clq) else None
+            q = int(pl["quadro"]) if pl else 0
+            fr = _ler_quadro_bgr(video, q)
+            m = cv2.imread(mf, cv2.IMREAD_GRAYSCALE)
+            if m.shape[:2] != (h, w):
+                m = cv2.resize(m, (w, h), interpolation=cv2.INTER_NEAREST)
+            ov = _overlay_mascara(fr, m)
+            if pl:
+                _desenhar_cliques(ov, pl)
+            fora = fr.copy()
+            fora[m > 127] = (255, 0, 255)
+            secoes.append(np.hstack([
+                _rotular(cv2.resize(ov, (1200, 1200), interpolation=cv2.INTER_AREA), f"plano {idx}: q{q} máscara + cliques"),
+                _rotular(cv2.resize(fora, (1200, 1200), interpolation=cv2.INTER_AREA), f"q{q} o que ficou FORA da máscara"),
+            ]))
+        painel_path = pasta_p / "qa_erros.jpg"
+        cv2.imwrite(str(painel_path), np.vstack(secoes), [cv2.IMWRITE_JPEG_QUALITY, 85])
+        relatorio = {"video": str(video), "pasta": str(pasta_p), "mascaras": mascaras, "status": "WARN",
+                     "alertas": ["sem pha/: prévia só de máscaras"] + alertas, "painel": {"arquivo": painel_path.name}}
+        (pasta_p / "qa_report.json").write_text(json.dumps(relatorio, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(f"[QA prévia de máscaras] {painel_path}")
+        for a_txt in alertas:
+            print("  -", a_txt)
+        return relatorio
+    nums = sorted(int(Path(f).stem) for f in fs)
+    if planos_clq:
+        esperados = sorted({q for pl in planos_clq for q in range(int(pl["inicio"]), int(pl["fim"]) + 1)})
+    else:
+        esperados = list(range(n_video))
+    faltantes = sorted(set(esperados) - set(nums))
+    if faltantes:
+        falhas.append(f"{len(faltantes)} quadro(s) de alfa faltando: {faltantes[:20]}")
+
+    def ler_alfa(n: int):
+        al = cv2.imread(str(pasta_p / "pha" / f"{n:05d}.png"), cv2.IMREAD_GRAYSCALE)
+        if al.shape[:2] != (h, w):
+            al = cv2.resize(al, (w, h), interpolation=cv2.INTER_CUBIC)
+        return al
+
+    alfas = {n: ler_alfa(n) for n in nums}
+
+    # Luminância de todos os quadros (para separar movimento real de erro do alfa)
+    cinza: Dict[int, Any] = {}
+    cap = cv2.VideoCapture(video)
+    for idx_v in range(n_video):
+        ok, fr = cap.read()
+        if not ok:
+            break
+        g = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)
+        cinza[idx_v] = cv2.GaussianBlur(g, (5, 5), 0).astype(np.int16)
+    cap.release()
+
+    def estatico(n1: int, n2: int):
+        """Pixels onde o vídeo praticamente não mudou entre n1 e n2 (|ΔY| < QA_DELTA_ESTATICO)."""
+        if n1 not in cinza or n2 not in cinza:
+            return None
+        return np.abs(cinza[n1] - cinza[n2]) < QA_DELTA_ESTATICO
+
+    meio_frac, meio_rel, saltos, saltos_ne = [], [], {}, {}
+    buracos_por_q: Dict[int, Dict[str, Any]] = {}
+    for i, n in enumerate(nums):
+        al = alfas[n]
+        meio = (al > 15) & (al < 240)
+        pessoa = al > 15
+        meio_frac.append(float(meio.mean()))
+        meio_rel.append(float(meio.sum()) / max(1.0, float(pessoa.sum())))
+
+        # Buracos no alfa sólido. "Erro" = abre neste quadro, os vizinhos cobrem a área
+        # E o vídeo ali está parado (o fundo não "apareceu" de verdade).
+        solida = (al > 127).astype(np.uint8)
+        comps, lab = _buracos_fechados(solida)
+        erros, movimento, persist = [], [], []
+        for ci, area, bb in comps:
+            pix = lab == ci
+            viz = [k for k in (n - 1, n + 1) if k in alfas]
+            alfa_viz = float(np.mean([alfas[k][pix].mean() for k in viz])) if viz else 0.0
+            item = {"area_px": area, "bbox": bb, "alfa_vizinhos": round(alfa_viz, 1)}
+            if alfa_viz < 160.0:
+                persist.append(item)
+                continue
+            est = [estatico(n, k) for k in viz]
+            frac_est = float(np.mean([e[pix].mean() for e in est if e is not None])) if any(e is not None for e in est) else 0.0
+            item["fracao_video_parado"] = round(frac_est, 3)
+            (erros if frac_est >= 0.6 else movimento).append(item)
+        buracos_por_q[n] = {
+            "erros": erros,
+            "com_movimento": movimento,
+            "persistentes": persist,
+            "area_erro_px": int(sum(c["area_px"] for c in erros)),
+            "area_persistente_px": int(sum(c["area_px"] for c in persist)),
+        }
+
+        if i > 0 and nums[i - 1] == n - 1:
+            ant = alfas[n - 1]
+            a_b, b_b = ant > 127, al > 127
+            uni = float((a_b | b_b).sum())
+            inter = float((a_b & b_b).sum())
+            saltos[n] = 1.0 - inter / uni if uni > 0 else 0.0
+            est = estatico(n - 1, n)
+            if est is not None and uni > 0:
+                # Pixels que trocaram de lado (pessoa<->fundo) sem o vídeo mudar ali
+                saltos_ne[n] = float(((a_b ^ b_b) & est).sum()) / uni
+
+    # Saltos temporais (1-IoU) e salto não explicado pelo movimento do vídeo
+    vals = np.array(list(saltos.values())) if saltos else np.zeros(1)
+    vals_ne = np.array(list(saltos_ne.values())) if saltos_ne else np.zeros(1)
+    q_max = max(saltos, key=saltos.get) if saltos else nums[0]
+    q_max_ne = max(saltos_ne, key=saltos_ne.get) if saltos_ne else nums[0]
+    mediana = float(np.median(vals)) if saltos else 0.0
+    suspeitos = [
+        {"quadro": n, "salto": round(saltos[n], 4), "nao_explicado": round(v, 4)}
+        for n, v in sorted(saltos_ne.items(), key=lambda kv: -kv[1])
+        if v >= QA_SALTO_NE_WARN
+    ][:10]
+    if float(vals_ne.max()) >= QA_SALTO_NE_FAIL:
+        falhas.append(f"alfa saltou {vals_ne.max():.3f} sem movimento no vídeo (quadro {q_max_ne})")
+    elif float(vals_ne.max()) >= QA_SALTO_NE_WARN:
+        alertas.append(f"alfa saltou {vals_ne.max():.3f} sem movimento no vídeo (quadro {q_max_ne})")
+
+    erro_q = {n: b["area_erro_px"] for n, b in buracos_por_q.items() if b["area_erro_px"] > 0}
+    mov_q = {n: sum(c["area_px"] for c in b["com_movimento"]) for n, b in buracos_por_q.items() if b["com_movimento"]}
+    pers_q = {n: b["area_persistente_px"] for n, b in buracos_por_q.items() if b["area_persistente_px"] > 0}
+    max_erro = max(erro_q.values(), default=0)
+    q_erro = max(erro_q, key=erro_q.get) if erro_q else None
+    if max_erro >= QA_FRAC_BURACO_FAIL * area_quadro:
+        falhas.append(f"buraco transitório de {max_erro} px no alfa sólido com vídeo parado (quadro {q_erro})")
+    elif max_erro >= QA_FRAC_BURACO_WARN * area_quadro:
+        alertas.append(f"buraco transitório de {max_erro} px no alfa sólido com vídeo parado (quadro {q_erro})")
+
+    status = "FAIL" if falhas else ("WARN" if alertas else "PASS")
+    relatorio: Dict[str, Any] = {
+        "video": str(video),
+        "pasta": str(pasta_p),
+        "cliques": str(cliques) if cliques else None,
+        "resolucao": [w, h],
+        "cor_frente": bool(cor_frente),
+        "mascaras": mascaras,
+        "sequencia": {
+            "quadros_video": n_video,
+            "quadros_esperados": len(esperados),
+            "quadros_alfa": len(nums),
+            "faltantes": faltantes,
+            "buracos_internos": {
+                "quadros_com_buraco_erro": len(erro_q),
+                "maior_buraco_erro_px": int(max_erro),
+                "quadro_maior_buraco_erro": q_erro,
+                "quadros_com_buraco_em_movimento": len(mov_q),
+                "maior_buraco_em_movimento_px": int(max(mov_q.values(), default=0)),
+                "quadros_com_vao_persistente": len(pers_q),
+                "maior_vao_persistente_px": int(max(pers_q.values(), default=0)),
+                "nota": "erro = buraco que os vizinhos cobrem com o vídeo parado ali; "
+                        "em_movimento = abre/fecha junto com movimento real (pernas, mãos); "
+                        "persistente = vão estável, normalmente fundo real entre braço/cabelo",
+            },
+            "salto_temporal": {
+                "metrica": "1 - IoU(alfa>127) entre quadros vizinhos",
+                "mean_diff": round(float(vals.mean()), 4),
+                "max_diff": round(float(vals.max()), 4),
+                "quadro_max_diff": int(q_max),
+                "mediana": round(mediana, 4),
+                "nao_explicado_medio": round(float(vals_ne.mean()), 4),
+                "nao_explicado_max": round(float(vals_ne.max()), 4),
+                "quadro_nao_explicado_max": int(q_max_ne),
+                "nota_nao_explicado": "fração (sobre a união) de pixels que trocaram pessoa<->fundo "
+                                      "onde o vídeo não mudou (|ΔY| < %d)" % QA_DELTA_ESTATICO,
+                "suspeitos": suspeitos,
+            },
+            "meio_tom": {
+                "fracao_media_quadro": round(float(np.mean(meio_frac)), 4),
+                "fracao_media_pessoa": round(float(np.mean(meio_rel)), 4),
+            },
+        },
+        "status": status,
+        "alertas": falhas + alertas,
+    }
+
+    # ---------------- Painel visual qa_erros.jpg ----------------
+    L = 2400
+    secoes = [
+        _faixa_titulo(
+            L,
+            f"QA Recorte IDEAL · {pasta_p.name} · {status}",
+            f"{len(nums)}/{len(esperados)} quadros · 1-IoU máx {vals.max():.3f} (q{q_max}) · "
+            f"não-explicado máx {vals_ne.max():.3f} (q{q_max_ne}) · "
+            f"meio-tom {np.mean(meio_rel) * 100:.1f}% da pessoa · cor-frente {'ON' if cor_frente else 'OFF'} · "
+            + ("; ".join((falhas + alertas)[:2]) if (falhas + alertas) else "sem alertas"),
+            altura=80,
+        )
+    ]
+
+    def comp(frame, al, cor):
+        base = estimar_cor_frente(frame, al) if cor_frente else frame
+        return _compor_bgr(base, al, cor)
+
+    def tile(img, lado):
+        return cv2.resize(img, (lado, lado), interpolation=cv2.INTER_AREA)
+
+    # Seção A: cliques + máscaras
+    secoes.append(_faixa_titulo(L, "A · Conferência de cliques e máscaras (DougSam 1.0)",
+                                "ciano = máscara do clique · contorno magenta · ● verde = pos · ✕ vermelho = neg · caixa amarela"))
+    itens_a = []
+    for i, mf in enumerate(mask_files):
+        idx = int(Path(mf).stem.split("_")[-1])
+        pl = planos_clq[idx] if idx < len(planos_clq) else None
+        q = int(pl["quadro"]) if pl else (nums[len(nums) // 2])
+        fr = _ler_quadro_bgr(video, q)
+        m = cv2.imread(mf, cv2.IMREAD_GRAYSCALE)
+        if m.shape[:2] != (h, w):
+            m = cv2.resize(m, (w, h), interpolation=cv2.INTER_NEAREST)
+        ov = _overlay_mascara(fr, m)
+        if pl:
+            _desenhar_cliques(ov, pl)
+        al = alfas.get(q, np.zeros((h, w), np.uint8))
+        rot = f"plano {idx}: q{q}" + (f" [{pl['inicio']}..{pl['fim']}]" if pl else "")
+        t1 = _rotular(tile(ov, 800), rot + " · máscara + cliques")
+        t2 = _rotular(tile(comp(fr, al, MAGENTA_QA_RGB), 800), f"q{q} alfa final sobre magenta")
+        t3 = _rotular(tile(cv2.cvtColor(al, cv2.COLOR_GRAY2BGR), 800), f"q{q} canal alfa")
+        itens_a.append(np.hstack([t1, t2, t3]))
+    secoes += itens_a
+
+    # Seção B: quadros críticos (maiores saltos temporais / buracos transitórios)
+    crit_score = {
+        n: saltos_ne.get(n, 0.0) * 10.0 + saltos.get(n, 0.0) + (buracos_por_q[n]["area_erro_px"] / area_quadro) * 50.0
+        for n in nums
+    }
+    criticos: List[int] = []
+    for n in sorted(crit_score, key=crit_score.get, reverse=True):
+        if all(abs(n - c) >= 3 for c in criticos):
+            criticos.append(n)
+        if len(criticos) == 4:
+            break
+    secoes.append(_faixa_titulo(L, "B · Quadros críticos (maior salto temporal / buraco transitório)",
+                                "Original | sobre magenta #FF00FF | canal alfa"))
+    blocos = []
+    for n in criticos:
+        fr = _ler_quadro_bgr(video, n)
+        al = alfas[n]
+        b = buracos_por_q[n]
+        txt = f"q{n} 1-IoU {saltos.get(n, 0.0):.3f} · não-expl. {saltos_ne.get(n, 0.0):.3f}" + (
+            f" · buraco {b['area_erro_px']}px" if b["area_erro_px"] else ""
+        )
+        cmag = comp(fr, al, MAGENTA_QA_RGB)
+        for c in b["erros"]:
+            x, y, cw, ch = c["bbox"]
+            cv2.rectangle(cmag, (x - 6, y - 6), (x + cw + 6, y + ch + 6), (0, 255, 255), 4)
+        blocos.append(np.hstack([
+            _rotular(tile(fr, 400), txt, 0.7),
+            tile(cmag, 400),
+            tile(cv2.cvtColor(al, cv2.COLOR_GRAY2BGR), 400),
+        ]))
+    while len(blocos) % 2:
+        blocos.append(np.zeros_like(blocos[0]))
+    for i in range(0, len(blocos), 2):
+        secoes.append(np.hstack([blocos[i], blocos[i + 1]]))
+
+    # Seção C: pior região de borda em 4 fundos, zoom 2.5x
+    q_borda = max(nums, key=lambda n: float(((alfas[n] > 15) & (alfas[n] < 240)).sum()))
+    fr = _ler_quadro_bgr(video, q_borda)
+    al = alfas[q_borda]
+    lado_tile = L // 4
+    win = int(round(lado_tile / 2.5))
+    x0, y0, win = _encontrar_janela_pior_borda(al, win)
+    secoes.append(_faixa_titulo(
+        L, f"C · Teste de halo em 4 fundos · zoom 2.5x · q{q_borda} janela ({x0},{y0}) {win}px",
+        "verde #78FF9B | magenta #FF00FF | preto #000000 | branco #FFFFFF — halo claro aparece no preto, halo escuro no branco",
+    ))
+    base = estimar_cor_frente(fr, al) if cor_frente else fr
+    tiles_c = []
+    for nome, cor in (("verde", VERDE_STUDIO_RGB), ("magenta", MAGENTA_QA_RGB), ("preto", (0, 0, 0)), ("branco", (255, 255, 255))):
+        c = _compor_bgr(base, al, cor)[y0 : y0 + win, x0 : x0 + win]
+        tiles_c.append(_rotular(cv2.resize(c, (lado_tile, lado_tile), interpolation=cv2.INTER_CUBIC), nome, 0.8))
+    secoes.append(np.hstack(tiles_c))
+
+    painel = np.vstack([s if s.shape[1] == L else cv2.resize(s, (L, int(s.shape[0] * L / s.shape[1]))) for s in secoes])
+    painel_path = pasta_p / "qa_erros.jpg"
+    cv2.imwrite(str(painel_path), painel, [cv2.IMWRITE_JPEG_QUALITY, 85])
+
+    relatorio["painel"] = {
+        "arquivo": painel_path.name,
+        "quadros_criticos": criticos,
+        "quadro_pior_borda": int(q_borda),
+        "janela_pior_borda": [int(x0), int(y0), int(win)],
+    }
+    rel_path = pasta_p / "qa_report.json"
+    rel_path.write_text(json.dumps(relatorio, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"[QA {status}] {rel_path} | {painel_path}")
+    for a_txt in falhas + alertas:
+        print("  -", a_txt)
+    return relatorio
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 def _parse_rgb(texto: str) -> Tuple[int, int, int]:
@@ -846,7 +1511,7 @@ def _parse_niveis(texto: str) -> Tuple[float, float]:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="recorte_util.py",
-        description="Utilitários locais do Recorte IDEAL (planos, grade, montar e vitrine).",
+        description="Utilitários locais do Recorte IDEAL (planos, grade, montar, vitrine e qa).",
     )
     sub = parser.add_subparsers(dest="cmd", required=True)
 
@@ -867,12 +1532,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p_mt.add_argument("--niveis", type=_parse_niveis, default=None, help="Rampa lo,hi (ex.: 0.35,0.65).")
     p_mt.add_argument("--verde", action="store_true", help="Gera também previa_verde.mp4 sobre #78FF9B.")
     p_mt.add_argument("--pular-mov", action="store_true", help="Não gera pessoa.mov (útil para QA rápido).")
+    p_mt.add_argument("--cor-frente", action="store_true", help="Anti-halo: estima a cor limpa de frente F na faixa semitransparente.")
 
     p_vt = sub.add_parser("vitrine", help="Gera prancha side-by-side de apresentação/QA.")
     p_vt.add_argument("itens", help="Arquivo manifest JSON ou itens inline.")
     p_vt.add_argument("saida", help="PNG de saída.")
     p_vt.add_argument("--modo", choices=("verde", "magenta", "niveis"), default="verde", help="Modo visual.")
     p_vt.add_argument("--quadro-meio", action="store_true", help="Seleciona o quadro do meio de cada take.")
+    p_vt.add_argument("--cor-frente", action="store_true", help="Anti-halo em todos os takes (ou use \"cor_frente\": true no manifesto).")
+
+    p_qa = sub.add_parser("qa", help="Audita o recorte: qa_report.json + painel qa_erros.jpg.")
+    p_qa.add_argument("video", help="Vídeo fonte.")
+    p_qa.add_argument("pasta", help="Pasta do recorte (pha/ + mask_NN.png).")
+    p_qa.add_argument("--cliques", default=None, help="cliques.json usado no recorte (overlay dos cliques e intervalo esperado).")
+    p_qa.add_argument("--cor-frente", action="store_true", help="Compõe as prévias do QA com a cor de frente anti-halo.")
 
     args = parser.parse_args(argv)
     if args.cmd == "planos":
@@ -887,9 +1560,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             niveis=args.niveis,
             verde=args.verde,
             pular_mov=args.pular_mov,
+            cor_frente=args.cor_frente,
         )
     elif args.cmd == "vitrine":
-        vitrine(args.itens, args.saida, modo=args.modo, quadro_meio=args.quadro_meio)
+        vitrine(args.itens, args.saida, modo=args.modo, quadro_meio=args.quadro_meio, cor_frente=args.cor_frente)
+    elif args.cmd == "qa":
+        rel = qa(args.video, args.pasta, cliques=args.cliques, cor_frente=args.cor_frente)
+        return 0 if rel["status"] != "FAIL" else 2
     return 0
 
 
