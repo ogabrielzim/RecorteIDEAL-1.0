@@ -1,0 +1,2 @@
+from recorteideal10.inference.inference_core import InferenceCore
+from recorteideal10.model.recorteideal10 import RecorteIDEAL10

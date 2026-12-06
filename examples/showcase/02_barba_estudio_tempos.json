@@ -1,0 +1,16 @@
+[
+  {
+    "plano": [
+      0,
+      124
+    ],
+    "quadro_clique": 60,
+    "quadros": 125,
+    "segundos_dougsam": 2.23,
+    "segundos_recorteideal": 17.37,
+    "segundos_total": 19.9,
+    "vram_pico_gb": 2.12,
+    "dispositivo": "cuda",
+    "dougsam_modelo": "tiny"
+  }
+]

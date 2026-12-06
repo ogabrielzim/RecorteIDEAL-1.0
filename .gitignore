@@ -1,0 +1,26 @@
+# Pesos e checkpoints
+pesos/
+pretrained_models/
+checkpoints/
+*.pth
+*.pt
+*.safetensors
+
+# Saídas pesadas de vídeo / quadros (raw e recortes completos ficam locais)
+*.mov
+examples/raw/
+examples/recortes/
+examples/recortes/*/pha/
+examples/recortes/*/pha_niveis/
+
+# Python / build / ambientes
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+tmp/
+.pytest_cache/
+.DS_Store

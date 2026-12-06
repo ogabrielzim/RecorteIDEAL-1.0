@@ -1,0 +1,193 @@
+{
+  "schema_version": "1.0.0",
+  "name": "recorte-ideal",
+  "workflow_name": "RECORTE PERFEITO",
+  "description": "Playbook plugável de rotoscopia de pessoas em vídeo real com alfa 8 bits (fios de cabelo, barba, mãos e roupas) usando DougSam 1.0 + RecorteIDEAL 1.0 + recorte_util.py.",
+  "engines": {
+    "segmentation": {
+      "name": "DougSam 1.0",
+      "role": "Máscara binária inicial a partir de cliques positivos/negativos em 1 quadro nítido (~2 s)",
+      "license": "Apache-2.0",
+      "commercial_use": "allowed",
+      "path": "engines/DougSam1.0"
+    },
+    "matting": {
+      "name": "RecorteIDEAL 1.0",
+      "role": "Propagação bidirecional de alfa de matting 8 bits com memória temporal em pedaços de vídeo longo",
+      "base_model": "Matcore 2 / Matcore (Fornecedor)",
+      "license": "Licenca do Fornecedor (non-commercial)",
+      "commercial_use": "requires_authorization_or_commercial_fallback",
+      "commercial_fallback": "DougSam 1.0 + RVM (GPL-3.0)",
+      "path": "engines/RecorteIDEAL1.0"
+    },
+    "assembly": {
+      "name": "FFmpeg + recorte_util.py",
+      "role": "Detecção de planos de câmera, grade de coordenadas, --niveis opcionais, ProRes 4444, prévia magenta e folha QA",
+      "runs_on": "local_cpu",
+      "path": "scripts/recorte_util.py"
+    }
+  },
+  "commands": {
+    "detect_shots": {
+      "cmd": "python3 scripts/recorte_util.py planos {video} {cliques_json} --limiar {limiar}",
+      "defaults": {
+        "limiar": 0.35
+      }
+    },
+    "render_grid": {
+      "cmd": "python3 scripts/recorte_util.py grade {video} {quadro} {grade_jpg}"
+    },
+    "run_modal_cloud": {
+      "cmd": "modal run scripts/recorte_nuvem.py --video {video} --cliques {cliques_json} --saida {saida_dir} --max-size {max_size} --pedaco {pedaco}",
+      "gpus_supported": ["L40S", "A10G", "T4"],
+      "defaults": {
+        "max_size": 1080,
+        "pedaco": 600
+      }
+    },
+    "run_local": {
+      "cmd": "python3 scripts/recorte_local.py --video {video} --cliques {cliques_json} --saida {saida_dir} --max-size {max_size} --pedaco {pedaco}",
+      "backends_supported": ["cuda", "mps", "cpu"],
+      "defaults": {
+        "max_size": 1080,
+        "pedaco": 600
+      }
+    },
+    "assemble": {
+      "cmd": "python3 scripts/recorte_util.py montar {video} {saida_dir}",
+      "optional_flags": {
+        "fundo": "--fundo 255,0,255",
+        "niveis_hard_edge_only": "--niveis 0.35,0.65"
+      }
+    },
+    "plug_agent": {
+      "install_skill": "python3 scripts/plugar_agente.py --instalar-skill --symlink",
+      "plug_into": "python3 scripts/plugar_agente.py --plugar-em {target_dir}",
+      "unplug_from": "python3 scripts/plugar_agente.py --desplugar-de {target_dir}",
+      "list_skills": "python3 scripts/plugar_agente.py --listar-skills"
+    }
+  },
+  "schemas": {
+    "cliques_json": {
+      "type": "array",
+      "description": "Lista com exatamente 1 item por plano de câmera contínuo (nunca cruzar corte de câmera).",
+      "items": {
+        "type": "object",
+        "required": ["inicio", "fim", "quadro", "pos"],
+        "properties": {
+          "inicio": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Primeiro quadro do plano (0-based, incluso), com 3 quadros de folga antes do efeito (R52)."
+          },
+          "fim": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Último quadro do plano (0-based, incluso), com 3 quadros de folga após o efeito (R52)."
+          },
+          "quadro": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Quadro nítido (sem motion blur) dentro de [inicio, fim] onde os cliques foram marcados."
+          },
+          "pos": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "type": "number" }
+            },
+            "description": "Coordenadas [x, y] em pixels da fonte sobre a pessoa (rosto, cabelo, tronco, roupas, alças, mãos)."
+          },
+          "neg": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "type": "number" }
+            },
+            "description": "Coordenadas [x, y] em pixels da fonte sobre intrusos/objetos colados e fundo próximo ao cabelo."
+          },
+          "caixa": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": { "type": "number" },
+            "description": "Bounding box opcional [x0, y0, x1, y1] para desambiguar pessoas parecidas."
+          }
+        }
+      }
+    },
+    "tempos_json": {
+      "type": "array",
+      "description": "Telemetria de inferência retornada por plano.",
+      "items": {
+        "type": "object",
+        "required": ["plano", "quadros", "segundos", "motor"],
+        "properties": {
+          "plano": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": { "type": "integer" }
+          },
+          "quadros": { "type": "integer", "minimum": 1 },
+          "segundos": { "type": "number", "minimum": 0 },
+          "motor": { "type": "string" },
+          "vram_pico_gb": { "type": "number", "minimum": 0 }
+        }
+      }
+    }
+  },
+  "outputs_contract": {
+    "alpha_sequence": "pha/NNNNN.png (8-bit grayscale, source resolution, indexed by source frame number)",
+    "alpha_tightened": "pha_niveis/NNNNN.png (optional, created only when --niveis is passed; never for loose hair)",
+    "initial_masks": "mask_NN.png (DougSam 1.0 binary mask at click frame per shot; mandatory review before montar)",
+    "metrics": "tempos.json",
+    "prores_alpha": "pessoa.mov (ProRes 4444 yuva444p10le, source pixels + alpha)",
+    "magenta_preview": "previa.mp4 (H.264 over #FF00FF magenta background for QA)",
+    "qa_contact_sheet": "folha.jpg (10 sampled frames + 2x zoom on 300px worst semi-transparent edge)"
+  },
+  "inviolable_rules": [
+    "Sempre partir do bruto sem legenda ou grafismo queimado.",
+    "Sempre cortar por plano de câmera (planos) e encurtar à janela necessária + 3 quadros de folga (R52).",
+    "Sempre escolher quadro nítido com pessoa inteira; marcar roupas, alças, mãos e massas de cabelo como positivos e fundo/intrusos próximos como negativos.",
+    "Sempre conferir mask_NN.png antes da montagem final.",
+    "Nunca usar _fgr.mp4 composto sobre verde — sempre compor fonte + alfa (pessoa.mov ou alphamerge).",
+    "Nunca aplicar --niveis em cabelo solto (corta os fios)."
+  ],
+  "recipes": {
+    "texto_atras_do_corpo": {
+      "file": "playbooks/recipes/texto-atras-do-corpo.md",
+      "use_cases": ["palavra-tese atrás do corpo", "título atrás da cabeça", "tipografia editorial"],
+      "allow_niveis": "conditional_hard_edge_only",
+      "recommended_niveis": "0.35,0.65"
+    },
+    "tela_dividida_cabeca_cruzando": {
+      "file": "playbooks/recipes/tela-dividida-cabeca-cruzando.md",
+      "use_cases": ["cabeça cruzando emenda de tela dividida", "split-screen com profundidade", "ombros rompendo moldura"],
+      "allow_niveis": false
+    },
+    "objeto_3d_atras_da_pessoa": {
+      "file": "playbooks/recipes/objeto-3d-atras-da-pessoa.md",
+      "use_cases": ["render 3D Blender atrás da pessoa", "WebGL/Three.js orbitando", "palavras 3D com paralaxe"],
+      "allow_niveis": false,
+      "preferred_output": "pessoa.mov"
+    },
+    "troca_e_desfoque_de_fundo": {
+      "file": "playbooks/recipes/troca-e-desfoque-de-fundo.md",
+      "use_cases": ["troca de cenário", "desfoque bokeh de fundo", "palco escuro / relighting"],
+      "allow_niveis": false
+    }
+  },
+  "documents": {
+    "skill": "SKILL.md",
+    "playbook": "playbooks/PLAYBOOK-ROTOSCOPIA-PERFEITA.md",
+    "qa_checklist": "playbooks/qa/checklist-rotoscopia.md",
+    "adapters": "playbooks/adapters/agente-edicao-snippet.md",
+    "guide": "playbooks/README.md"
+  }
+}

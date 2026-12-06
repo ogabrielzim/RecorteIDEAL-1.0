@@ -1,0 +1,36 @@
+{
+  "takes": [
+    {
+      "titulo": "01 · Cabelo cacheado ao vento",
+      "subtitulo": "MiniMax H3 2K · 19.6s (2.25s + 17.08s) · 2.12 GB",
+      "video": "raw/01_cabelo_vento.mp4",
+      "recorte": "recortes/01_cabelo_vento",
+      "quadro": 27,
+      "niveis": [0.35, 0.65]
+    },
+    {
+      "titulo": "02 · Barba e gestos em estúdio",
+      "subtitulo": "MAGI-2 1080p · 19.9s (2.23s + 17.37s) · 2.12 GB",
+      "video": "raw/02_barba_estudio.mp4",
+      "recorte": "recortes/02_barba_estudio",
+      "quadro": 28,
+      "niveis": [0.35, 0.65]
+    },
+    {
+      "titulo": "03 · Contraluz com fios translúcidos",
+      "subtitulo": "MAGI-2 1080p · 21.1s (2.26s + 18.60s) · 2.12 GB",
+      "video": "raw/03_contra_luz.mp4",
+      "recorte": "recortes/03_contra_luz",
+      "quadro": 60,
+      "niveis": [0.35, 0.65]
+    },
+    {
+      "titulo": "04 · Movimento corporal completo",
+      "subtitulo": "MiniMax H3 2K · 21.2s (2.19s + 18.72s) · 2.12 GB",
+      "video": "raw/04_acao_movimento.mp4",
+      "recorte": "recortes/04_acao_movimento",
+      "quadro": 82,
+      "niveis": [0.35, 0.65]
+    }
+  ]
+}

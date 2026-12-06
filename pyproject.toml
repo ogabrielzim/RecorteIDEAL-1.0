@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "recorte-ideal"
+version = "1.0.0"
+description = "Recorte IDEAL (Zim Studio) — recorte de pessoa em vídeo com alfa real (DougSam 1.0 + RecorteIDEAL 1.0)."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Zim Studio" }]
+dependencies = [
+  "numpy>=1.24",
+  "Pillow>=9.5",
+  "opencv-python-headless>=4.8",
+  "huggingface_hub>=0.23",
+  "requests>=2.31",
+]
+
+[project.optional-dependencies]
+local = [
+  "torch>=2.5.1",
+  "torchvision>=0.20.1",
+  "scipy>=1.7",
+  "tqdm>=4.66.1",
+  "einops>=0.6",
+  "hydra-core>=1.3.2",
+  "omegaconf>=2.3.0",
+  "iopath>=0.1.10",
+  "imageio>=2.25.0",
+  "imageio-ffmpeg",
+  "safetensors",
+  "typer",
+  "av>=0.5.2",
+]
+modal = [
+  "modal>=1.0.0",
+]
+
+[project.scripts]
+recorte-ideal = "recorte_ideal.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["recorte_ideal"]

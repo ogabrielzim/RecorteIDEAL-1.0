@@ -1,0 +1,20 @@
+{
+  "takes": [
+    {
+      "titulo": "02 · Estúdio (ideal p/ texto atrás do corpo)",
+      "subtitulo": "MAGI-2 1080p · q28 · Borda seca para tipografia",
+      "video": "raw/02_barba_estudio.mp4",
+      "recorte": "recortes/02_barba_estudio",
+      "quadro": 28,
+      "niveis": [0.35, 0.65]
+    },
+    {
+      "titulo": "01 · Cabelo solto (NÃO usar --niveis)",
+      "subtitulo": "MiniMax H3 2K · q27 · --niveis corta os fios finos",
+      "video": "raw/01_cabelo_vento.mp4",
+      "recorte": "recortes/01_cabelo_vento",
+      "quadro": 27,
+      "niveis": [0.35, 0.65]
+    }
+  ]
+}
