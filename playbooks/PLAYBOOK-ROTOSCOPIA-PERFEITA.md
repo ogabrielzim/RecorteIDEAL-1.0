@@ -58,7 +58,7 @@ Lista JSON com **exatamente um objeto por plano de câmera** (coordenadas em pix
 | `pos` | `[[x, y], ...]` | Sim | Pontos positivos sobre a pessoa: rosto, topo da cabeça, massas de cabelo, tronco, roupas, alças, acessórios e mãos. |
 | `neg` | `[[x, y], ...]` | Não (recomendado) | Pontos negativos: outra pessoa/objeto próximo + fundo perto do contorno do cabelo. |
 | `caixa` | `[x0, y0, x1, y1]` | Não | Bounding box opcional para isolar o sujeito quando há pessoas parecidas no quadro. |
-| `erode`, `dilate` | `int` | Não | Override por plano da erosão/dilatação da máscara inicial (fallback nos valores da CLI). Cabelo fino/contraluz: `4` / `16`. |
+| `erode`, `dilate` | `int` | Não | Override por plano da erosão/dilatação da máscara inicial (fallback nos valores da CLI). Cabelo fino/contraluz geral: `4` / `16`; sub-plano com bolsos de céu sob arcos de cabelo no topo da cabeça: `3` / `5`. |
 | `warmup` | `int` | Não | Override por plano das iterações de warmup do RecorteIDEAL 1.0. |
 | `dougsam_modelo` | `str` | Não | Override por plano do porte do DougSam 1.0 (`tiny`, `small`, `base_plus`, `large`). |
 | `max_size` | `int` | Não | Override por plano do menor lado no matting (`-1` = resolução nativa). |
@@ -142,6 +142,7 @@ Sempre que `mask_NN.png`, `folha.jpg` ou `previa.mp4` acusar defeito, aplique a 
 | **Cabelo vazando cor do fundo (halo de céu claro ou prédio marrom)** | Fios semitransparentes carregam a cor do fundo original. | **Não** use `--niveis`. Mantenha o alfa natural e monte com `--cor-frente`; confira na Seção C do `qa_erros.jpg` (halo claro aparece no preto, escuro no branco). |
 | **Mecha solta amputada (ex.: arco de cabelo voando)** | Negativo perto da mecha ou nenhum positivo nela; um único clique propagado por uma virada de pose. | Tire negativos de perto da mecha, ponha positivos **no próprio fio** (confira a cor do pixel), divida em sub-planos na virada e use `--dougsam-modelo large --max-size -1` com `"erode": 4, "dilate": 16`. |
 | **Vão pescoço/braço serrilhado ou cachos abertos sem definição** | Clique único longe do trecho, `tiny`/1080 reduzindo os cachos. | Sub-plano com quadro nítido no trecho + `large` nativo; o vão real de fundo deve aparecer como "vão persistente" no `qa_report.json`. |
+| **Bolsos de céu claro presos sob arcos de cabelo no topo da cabeça (contraluz)** | `dilate: 16` fecha pontes sobre janelas de 25–35 px ou falta clique `neg` dentro dos bolsos. | Marque `neg` diretamente dentro dos bolsos de céu, `pos` nos fios arqueados acima deles e reduza o sub-plano para `"erode": 3, "dilate": 5`; confira primeiro com `--so-mascara` e `qa` (Seção A e Seção C no fundo preto). |
 | **Plano muito longo falhou por memória (OOM)** | Intervalo maior que ~60 s em 1080p sem fatiamento suficiente. | Reduza `--pedaco` (ex.: de `600` para `300`) ou encurte o intervalo aplicando a regra R52. |
 | **Buraco branco/retangular no meio do tronco** | Vídeo de entrada tinha legenda ou grafismo queimado. | Troque a entrada pelo bruto limpo sem grafismos e re-execute o recorte. |
 
