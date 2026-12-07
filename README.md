@@ -9,6 +9,7 @@
 [![Local GPU](https://img.shields.io/badge/Local-CUDA_%7C_MPS_%7C_CPU-76B900)](https://pytorch.org/)
 [![Motores](https://img.shields.io/badge/Motores-DougSam_1.0_%2B_RecorteIDEAL_1.0-6366F1)](#arquitetura-recorte-perfeito)
 [![Playbooks](https://img.shields.io/badge/Agentes-Playbooks_Plug%C3%A1veis-F59E0B)](playbooks/README.md)
+[![Licença AGPL-3.0](https://img.shields.io/badge/Licen%C3%A7a-AGPL--3.0-blue)](LICENSE)
 
 Pipeline completo, reproduzível e plugável para **rotoscopia de pessoas em vídeo real sem fundo verde**, entregando **alfa 8 bits contínuo** com fios de cabelo, barba, mãos em movimento e roupas intactas — pronto para **FFmpeg**, **HyperFrames**, **EffectCraft**, **Blender**, **DaVinci Resolve** e qualquer **agente de edição de vídeo** (Claude Code, Codex, Antigravity).
 
@@ -274,8 +275,12 @@ python3 scripts/plugar_agente.py --desplugar-de ~/.claude/skills/edit-premium-fa
 
 ```text
 recorte-ideal/
+├── LICENSE                           # GNU AGPL v3.0 (AGPL-3.0-only)
+├── NOTICE                            # Cláusula de atribuição obrigatória (Seção 7(b)) e marcas (7(e))
 ├── SKILL.md                          # Skill principal recorte-ideal (fluxo RECORTE PERFEITO)
 ├── README.md                         # Documentação completa e vitrine de exemplos
+├── assets/
+│   └── recorteideal-logo-3d-chrome.png
 ├── recorte_ideal/                    # Núcleo Python reutilizável (DougSam 1.0 + RecorteIDEAL 1.0)
 ├── scripts/
 │   ├── recorte_util.py               # planos, grade, montar (ProRes 4444, magenta, folha QA)
@@ -294,3 +299,18 @@ recorte-ideal/
 │   └── RecorteIDEAL1.0/              # Motor de matting temporal bidirecional
 └── examples/                         # Takes de demonstração, cliques, recortes e vitrines
 ```
+
+## Licença
+
+Este repositório é licenciado sob a **GNU Affero General Public License v3.0 apenas (`AGPL-3.0-only`)** — veja o arquivo [`LICENSE`](LICENSE) e o arquivo [`NOTICE`](NOTICE) para os termos completos.
+
+- **Copyleft forte e uso em rede / SaaS (Seção 13):** qualquer cópia, fork, versão modificada ou serviço interativo disponibilizado pela rede/nuvem baseado neste projeto deve ser distribuído sob `AGPL-3.0-only` com acesso ao código-fonte correspondente e mantendo intactos os arquivos [`LICENSE`](LICENSE) e [`NOTICE`](NOTICE).
+- **Atribuição obrigatória da base (Termo Adicional — Seção 7(b)):** todo fork, repositório derivado, documentação, CLI, API ou serviço em rede baseado neste projeto **deve exibir de forma visível a citação ao projeto base** no cabeçalho/`README` do repositório derivado e nos Avisos Legais Apropriados (Seção 0):
+
+```text
+Based on RecorteIDEAL 1.0 by Zim Studio / Gabriel Zim (https://github.com/ogabrielzim/RecorteIDEAL-1.0)
+```
+
+Você pode adicionar sua própria marca, nome de produto, tradução ou avisos de copyright referentes às suas modificações, desde que a citação obrigatória acima não seja removida, ocultada ou apresentada de forma a sugerir que o trabalho base é exclusivamente seu ou de terceiros.
+
+- **Marcas e identidade visual (Seção 7(e)):** os nomes **RecorteIDEAL**, **DougSam**, **Zim Studio**, **Gabriel Zim** e a logo em [`assets/recorteideal-logo-3d-chrome.png`](assets/recorteideal-logo-3d-chrome.png) não são concedidos como licença de uso comercial ou endosso além do necessário para cumprir a atribuição obrigatória acima.

@@ -7,6 +7,7 @@ name = "recorte-ideal"
 version = "1.0.0"
 description = "Recorte IDEAL (Zim Studio) — recorte de pessoa em vídeo com alfa real (DougSam 1.0 + RecorteIDEAL 1.0)."
 readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.10"
 authors = [{ name = "Zim Studio" }]
 dependencies = [

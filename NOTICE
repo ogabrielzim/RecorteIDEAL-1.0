@@ -1,0 +1,45 @@
+RecorteIDEAL 1.0
+Copyright (C) 2026 Zim Studio / Gabriel Zim and contributors.
+
+This repository, including its Python core, scripts, playbooks, engine definitions,
+documentation, examples, and visual assets, is licensed under the GNU Affero
+General Public License, version 3 only (SPDX-License-Identifier: AGPL-3.0-only).
+See the LICENSE file in the root of this repository for the full license text.
+
+Under AGPL-3.0, any copy, fork, modified version, or remote network / SaaS
+deployment interacting with users over a computer network (Section 13) must be
+distributed and made available under AGPL-3.0-only with corresponding source code
+and must retain both the LICENSE and NOTICE files intact.
+
+--------------------------------------------------------------------------------
+ADDITIONAL TERM UNDER AGPL-3.0 SECTION 7(b) (ATTRIBUTION)
+--------------------------------------------------------------------------------
+
+In accordance with Section 7(b) of the GNU Affero General Public License v3.0,
+every fork, copy, modified version, derivative repository, documentation page,
+CLI tool, API, or network-accessible interactive service (including SaaS and
+hosted deployments under Section 13) based on this work MUST preserve the legal
+notices in LICENSE and NOTICE and MUST visibly display clear attribution to the
+base project in its repository README/header and in its Appropriate Legal Notices
+(Section 0), including the following credit:
+
+    Based on RecorteIDEAL 1.0 by Zim Studio / Gabriel Zim (https://github.com/ogabrielzim/RecorteIDEAL-1.0)
+
+You may add your own branding, product name, translation, and additional
+copyright notices alongside this attribution for your modifications, provided
+that the required base attribution notice above is not removed, hidden, obscured,
+altered in meaning, or presented in a manner suggesting the base work originated
+solely with you or another third party.
+
+--------------------------------------------------------------------------------
+TRADEMARKS (AGPL-3.0 SECTION 7(e))
+--------------------------------------------------------------------------------
+
+In accordance with Section 7(e) of the GNU Affero General Public License v3.0,
+this license does not grant any permission to use the trade names, trademarks,
+service marks, or product names "RecorteIDEAL", "DougSam", "Zim Studio",
+"Gabriel Zim", or the RecorteIDEAL 1.0 logo/visual assets (including
+assets/recorteideal-logo-3d-chrome.png) for endorsement, commercial promotion,
+or branding of derivative products or services, except as reasonably and
+customarily required to satisfy the mandatory attribution notice above and to
+describe the origin of the unmodified base work.
