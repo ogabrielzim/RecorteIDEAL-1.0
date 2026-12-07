@@ -234,7 +234,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         f"{modal_bin} (auth: {'ok' if modal_auth else 'pendente'})" if modal_bin else "não encontrado",
     )
 
-    for pkg in ("cv2", "PIL", "numpy", "huggingface_hub"):
+    for pkg in ("cv2", "PIL", "numpy"):
         try:
             m = __import__(pkg)
             ver = getattr(m, "__version__", "ok")
