@@ -20,7 +20,7 @@ def get_parameter_groups(model, stage_cfg, print_log=False):
     embedding_names = ['summary_pos', 'query_init', 'query_emb', 'obj_pe']
     embedding_names = [e + '.weight' for e in embedding_names]
 
-    # inspired by detectron2
+    # grouped weight-decay rules by parameter family
     memo = set()
     for name, param in model.named_parameters():
         if not param.requires_grad:

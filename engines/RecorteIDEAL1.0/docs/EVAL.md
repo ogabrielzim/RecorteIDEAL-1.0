@@ -1,16 +1,13 @@
 # Evaluation Documentation
 
-This document shows the way to reproduce the quantitative results below on two synthetic benchmarks ([YouTubeMatte](https://github.com/recorteideal10/RecorteIDEAL/tree/main?tab=readme-ov-file#youtubematte-dataset) and [VideoMatte](https://github.com/autoria-interna/MotorBaseHR/blob/master/documentation/training.md#evaluation)) and one real benchmark ([CRGNN](https://github.com/TiantianWang/VideoMatting-CRGNN)).
-
-*If the link for CRGNN expires, we save a local copy for research purposes [here](https://drive-espelhado.invalid/drive/folders/1OGIOcPwCekp26F2crQ8sx370crJSOtKN?usp=drive_link).*
+This document shows the way to reproduce the quantitative results below on three public benchmarks: **YouTubeMatte**, **VideoMatte** (synthetic) and **CRGNN** (real-world).
 
 ## YouTubeMatte
 
-**📦 We provide the inference results with RecorteIDEAL 1.0 on the YouTubeMatte benchmark [here](https://drive-espelhado.invalid/drive/folders/1fgPAx4pRGyxGIYW4NeBevDM8PpA0TG9I?usp=sharing).**
-
 ### Preparation
-* [YouTubeMatte.zip (6.24G)](https://drive-espelhado.invalid/file/d/1IEH0RaimT_hSp38AWF6wuwNJzzNSHpJ4/view?usp=drive_link)
-* [YouTubeMatte_first_frame_seg_mask.zip (310K)](https://drive-espelhado.invalid/file/d/1Zpa7SB7VZmkvRDiehVC-c_0dmFWXdfzK/view?usp=drive_linkk)
+Download the YouTubeMatte dataset and its first-frame segmentation masks from their original distribution channels:
+* `YouTubeMatte.zip (6.24G)`
+* `YouTubeMatte_first_frame_seg_mask.zip (310K)`
 
 To run the inference scripts, your files should be arranged as:
 ```
@@ -60,12 +57,8 @@ python evaluation/eval_hr.py \
 
 ## VideoMatte
 
-**📦 We provide the inference results with RecorteIDEAL 1.0 on the VideoMatte benchmark [here](https://drive-espelhado.invalid/drive/folders/12QM-_kyerE1tQfINoR17zYIFtrcwCK04?usp=sharing).**
-
 ### Preparation
-* [videomatte_512x512.tar (1.8G)](https://robustvideomatting.blob.core.windows.net/eval/videomatte_512x288.tar)
-* [videomatte_1920x1080.tar (2.2G)](https://robustvideomatting.blob.core.windows.net/eval/videomatte_1920x1080.tar)
-* [VideoMatte_first_frame_seg_mask.zip (416K)](https://drive-espelhado.invalid/file/d/1kN5gX4NAEa4HG-k2ir8kPcEp_18DbDHt/view?usp=drive_link)
+Baixe os conjuntos `videomatte_512x512.tar (1.8G)`, `videomatte_1920x1080.tar (2.2G)` e `VideoMatte_first_frame_seg_mask.zip (416K)` nos canais oficiais de distribuição do dataset.
 
 To run the inference scripts, your files should be arranged as:
 ```
@@ -115,11 +108,8 @@ python evaluation/eval_hr.py \
 
 ## CRGNN
 
-**📦 We provide the inference results with RecorteIDEAL 1.0 on the CRGNN benchmark [here](https://drive-espelhado.invalid/file/d/1JJyE4uPymEcijNa1Ok8ME_BY6oxJ3EXJ/view?usp=sharing).**
-
 ### Preparation
-* [real_human_data](https://www.dl-fornecedor.invalid/sh/23uvsue5we7e7b5/AAB4GSSWIaKiSouvN3wuWiwWa?dl=0)
-* [CRGNN_first_frame_seg_mask.zip (151K)](https://drive-espelhado.invalid/file/d/1cDSf1kO_tdWy-q3CuX4IfuZ16ZYEER-d/view?usp=sharing)
+Baixe `real_human_data` e `CRGNN_first_frame_seg_mask.zip (151K)` nos canais oficiais de distribuição do dataset.
 
 To run the inference scripts, your files should be arranged as:
 ```

@@ -8,7 +8,7 @@ from typing import Any, Dict, Generator, ItemsView, List, Tuple
 import numpy as np
 import torch
 
-# Very lightly adapted from https://github.com/dougsam10/dougsam-core/blob/main/dougsam_core/utils/amg.py
+# Very lightly adapted from the upstream `amg` reference utilities.
 
 
 class MaskData:

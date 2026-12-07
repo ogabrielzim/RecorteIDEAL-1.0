@@ -19,10 +19,9 @@ RecorteIDEAL 1.0 combina um modelo de matting temporal com um avaliador de quali
 ## 🔧 Installation
 
 ### Conda
-1. Clone Repo
+1. Posicione-se na raiz deste repositório
     ```bash
-    git clone https://github.com/recorteideal10/RecorteIDEAL1.0
-    cd RecorteIDEAL1.0
+    cd engines/RecorteIDEAL1.0
     ```
 
 2. Create Conda Environment and Install Dependencies
@@ -33,8 +32,6 @@ RecorteIDEAL 1.0 combina um modelo de matting temporal com um avaliador de quali
 
     # install python dependencies
     pip install -e .
-    # [optional] install python dependencies for gradio demo
-    pip3 install -r hugging_face/requirements.txt
     ```
 
 ### uv
@@ -57,7 +54,7 @@ pretrained_models
 ```
 
 ### Quick Test
-We provide some examples in the [`inputs`](./inputs) folder. **For each run, we take a video and its first-frame segmenatation mask as input.** <u>The segmenation mask could be obtained from interactive segmentation models such as [DougSam10 demo](https://huggingface.co/spaces/fffiloni/DougSam10-Image-Predictor)</u>. For example, the directory structure can be arranged as:
+We provide some examples in the [`inputs`](./inputs) folder. **For each run, we take a video and its first-frame segmenatation mask as input.** The segmenation mask could be obtained from an interactive segmentation model. For example, the directory structure can be arranged as:
 ```
 inputs
    |- video
@@ -100,19 +97,6 @@ processor.process_video(
     output_path="results",
 )
 ``` 
-
-## 🎪 Interactive Demo
-To get rid of the preparation for first-frame segmentation mask, you can **launch the Gradio demo locally**. Just drop your video/image, assign the target masks with a few clicks, and get the matting results!
-
-```shell
-cd hugging_face
-
-# install GUI dependencies
-pip3 install -r requirements.txt # FFmpeg required
-
-# launch the demo
-python app.py
-```
 
 ## 📊 Evaluation
 Please refer to the [evaluation documentation](docs/EVAL.md) for details.

@@ -8,7 +8,7 @@ import {
 } from 'relay-runtime';
 
 /**
- * Inspired by https://github.com/recorteideal/relay/issues/1844
+ * Inspired by the relay community discussions.
  */
 export default async function fetchGraphQL(
   endpoint: string,

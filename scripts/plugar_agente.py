@@ -41,7 +41,6 @@ Sempre que a edição precisar separar uma pessoa do fundo em vídeo real **sem 
 4. **Gate 1 — Máscara inicial:** abra `recorte/mask_NN.png` antes de montar. Faltou peça? Ajuste cliques e re-rode só o plano.
 5. **Montagem (`fonte + alfa`):** `python3 scripts/recorte_util.py montar base.mp4 recorte/` (`--niveis 0.35,0.65` **somente** para borda seca longe de cabelo solto). **Nunca** use `_fgr.mp4` sobre verde.
 6. **Gate 2 — QA magenta:** valide `folha.jpg` e `previa.mp4` contra os 5 critérios eliminatórios em `references/recorte-ideal/qa/checklist-rotoscopia.md`.
-7. **Licença:** DougSam 1.0 é Apache-2.0; RecorteIDEAL 1.0 (base Matcore) segue Licenca do Fornecedor (não comercial). Em jobs comerciais sem autorização Fornecedor, use o motor comercial (DougSam 1.0 + RVM) e informe qual motor foi usado.
 
 **Receitas disponíveis em `references/recorte-ideal/recipes/`:**
 - `texto-atras-do-corpo.md` | `tela-dividida-cabeca-cruzando.md` | `objeto-3d-atras-da-pessoa.md` | `troca-e-desfoque-de-fundo.md`"""

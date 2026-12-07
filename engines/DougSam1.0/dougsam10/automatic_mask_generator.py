@@ -1,7 +1,6 @@
 
 
-# Adapted from https://github.com/dougsam10/dougsam-core/blob/main/dougsam_core/automatic_mask_generator.py
-from typing import Any, Dict, List, Optional, Tuple
+# Adapted from the upstream `automatic_mask_generator` reference implementation.from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import torch

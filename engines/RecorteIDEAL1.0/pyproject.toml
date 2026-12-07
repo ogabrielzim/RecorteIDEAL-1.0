@@ -14,7 +14,7 @@ column_limit = 100
 name = "recorteideal10"
 version = "1.0.0"
 authors = [{ name = "RecorteIDEAL Team" }]
-description = "Video matting pratico"
+description = "RecorteIDEAL 1.0 — video matting temporal com alfa real 8 bits."
 readme = "README.md"
 requires-python = ">=3.10"
 classifiers = [
@@ -78,8 +78,8 @@ torch = { index = "pytorch-cu128" }
 torchvision = { index = "pytorch-cu128" }
 
 [project.urls]
-"Homepage" = "https://github.com/recorteideal10/RecorteIDEAL1.0"
-"Bug Tracker" = "https://github.com/recorteideal10/RecorteIDEAL1.0/issues"
+"Homepage" = "https://github.com/ogabrielzim/RecorteIDEAL-1.0"
+"Bug Tracker" = "https://github.com/ogabrielzim/RecorteIDEAL-1.0/issues"
 
 [tool.setuptools]
 package-dir = {"" = "."}

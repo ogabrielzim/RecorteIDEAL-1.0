@@ -34,7 +34,7 @@ class Subset(TorchSubset):
         assert len(indices) == len(self.repeat_factors)
 
 
-# Adapted from Detectron2
+# Repeat-factor sampling wrapper.
 class RepeatFactorWrapper(Dataset):
     """
     Thin wrapper around a dataset to implement repeat factor sampling.

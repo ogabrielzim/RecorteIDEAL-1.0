@@ -1,8 +1,8 @@
-# DougSam Video (SA-V) Dataset
+# SA-V Benchmark Dataset
 
 ## Overview
 
-[DougSam Video (SA-V)](https://dougsam10.dev/datasets/sa-v-dataset/), consists of 51K diverse videos and 643K high-quality spatio-temporal segmentation masks (i.e., masklets). The dataset is released under CC BY 4.0. Browse the dataset [here](https://dougsam10.platform.dougsam10.dev.com/dataset).
+[SA-V](https://dougsam10.dev/datasets/sa-v-dataset/) consists of 51K diverse videos and 643K high-quality spatio-temporal segmentation masks (i.e., masklets). The dataset is released under CC BY 4.0. Browse the dataset [here](https://dougsam10.platform.dougsam10.dev.com/dataset).
 
 ![SA-V dataset](../assets/sa_v_dataset.jpg?raw=true)
 
@@ -145,7 +145,7 @@ The evaluator expects the `GT_ROOT` to be one of the following folder structures
 
 In the paper for the experiments on SA-V val and test, we run inference on the 24 fps videos, and evaluate on the subset of frames where we have ground truth annotations (first and last annotated frames dropped). The evaluator will ignore the masks in frames where we don't have ground truth annotations.
 
-- Same as [DAVIS](https://github.com/davis-mirror/davis2017-evaluation) directory structure
+- Same as DAVIS directory structure
 
 ```
 {GT_ROOT}  # gt root folder

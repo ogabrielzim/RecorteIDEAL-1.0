@@ -100,9 +100,9 @@ def _copiar_atomico(origem: Path, destino: Path) -> None:
 
 
 def _baixar_recorteideal_pth(destino: Path) -> None:
-    """Baixa os pesos do RecorteIDEAL 1.0 a partir do HuggingFace (pesos/recorteideal).
+    """Baixa os pesos do RecorteIDEAL 1.0 a partir do HuggingFace.
 
-    Procura por `.pth` (ex.: `matanyone2.pth`) via `list_repo_files` + `hf_hub_download`.
+    Procura por `.pth` via `list_repo_files` + `hf_hub_download`.
     Caso o repositório publique `model.safetensors`, baixa do HF e converte para `.pth`
     (ou recorre ao release oficial `.pth` se torch/safetensors não estiverem instalados).
     """

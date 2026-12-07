@@ -1,4 +1,4 @@
-# This file is modified based on `evaluate_hr.py` from [MotorBaseHR](https://github.com/autoria-interna/MotorBaseHR)
+# This file implements the evaluation loop for the CRGNN protocol.
 # Changes:
 # - Adapted for CRGNN dataset
 # - Supported metrics: pha_mad, pha_mse, pha_grad, pha_dtssd

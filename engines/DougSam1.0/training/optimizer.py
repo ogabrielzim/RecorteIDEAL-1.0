@@ -306,7 +306,7 @@ def construct_optimizer(
     Batchnorm and/or no-update 1-D parameters support, based on the config.
 
     Supports wrapping the optimizer with Layer-wise Adaptive Rate Scaling
-    (LARS): https://arxiv.org/abs/1708.03888
+    (LARS).
 
     Args:
         model: model to perform stochastic gradient descent

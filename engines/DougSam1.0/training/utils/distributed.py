@@ -532,8 +532,7 @@ def create_new_process_group(group_size):
 
     `group_size` must divide the total number of GPUs (world_size).
 
-    Modified from
-    https://github.com/NVIDIA/apex/blob/4e1ae43f7f7ac69113ef426dd15f37123f0a2ed3/apex/parallel/__init__.py#L60
+    Implementation adapted from common synchronized-BatchNorm practice.
 
     Args:
         group_size (int): number of GPU's to collaborate for sync bn

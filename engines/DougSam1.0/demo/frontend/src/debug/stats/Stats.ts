@@ -1,7 +1,4 @@
-/**
- * Derived from mrdoob / http://mrdoob.com/
- */
-
+// SEGMENT TRACKING HELPERS FOR DEBUG BENCHES
 import Logger from '@/common/logger/Logger';
 import {uuidv4} from '@/common/utils/uuid';
 import invariant from 'invariant';

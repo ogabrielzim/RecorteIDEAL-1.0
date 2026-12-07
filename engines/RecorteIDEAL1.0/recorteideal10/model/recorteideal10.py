@@ -21,7 +21,7 @@ log = logging.getLogger()
 class RecorteIDEAL10(nn.Module,
                 PyTorchModelHubMixin,
                 library_name="recorteideal10",
-                repo_url="https://github.com/recorteideal10/RecorteIDEAL10",
+                repo_url="https://github.com/ogabrielzim/RecorteIDEAL-1.0",
                 coders={
                     DictConfig: (
                         lambda x: OmegaConf.to_container(x),

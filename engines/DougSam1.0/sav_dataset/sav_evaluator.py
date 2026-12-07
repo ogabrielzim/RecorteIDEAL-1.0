@@ -1,8 +1,6 @@
 
 
-# adapted from https://github.com/bench-base/vos-benchmark
-# and  https://github.com/davis-mirror/davis2017-evaluation
-# in the sav_dataset directory.
+# Benchmark evaluation helpers for the SA-V protocol.
 from argparse import ArgumentParser
 
 from utils.sav_benchmark import benchmark
@@ -63,7 +61,7 @@ parser.add_argument(
     action="store_true",
 )
 
-# https://github.com/davis-mirror/davis2017-evaluation/blob/d34fdef71ce3cb24c1a167d860b707e575b3034c/davis2017/evaluation.py#L85
+# Benchmark evaluator (J & F metrics over RLE/PNG annotations).
 parser.add_argument(
     "--do_not_skip_first_and_last_frame",
     help="In SA-V val and test, we skip the first and the last annotated frames in evaluation. "

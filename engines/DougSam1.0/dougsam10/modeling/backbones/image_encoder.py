@@ -101,7 +101,7 @@ class FpnNeck(nn.Module):
         pos = [None] * len(self.convs)
         assert len(xs) == len(self.convs)
         # fpn forward pass
-        # see https://github.com/dougsam10/detectron2/blob/main/detectron2/modeling/backbone/fpn.py
+        # see FPN lateral-connection convention
         prev_features = None
         # forward in top-down order (from low to high resolution)
         n = len(self.convs) - 1

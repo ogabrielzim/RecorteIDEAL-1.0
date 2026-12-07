@@ -163,9 +163,7 @@ class MultiScaleBlock(nn.Module):
 
 
 class Hiera(nn.Module):
-    """
-    Reference: https://arxiv.org/abs/2306.00989
-    """
+    """Hierarchical attention backbone."""
 
     def __init__(
         self,
@@ -212,7 +210,7 @@ class Hiera(nn.Module):
         # Which blocks have global att?
         self.global_att_blocks = global_att_blocks
 
-        # Windowed positional embedding (https://arxiv.org/abs/2311.05613)
+        # Windowed positional embedding
         self.window_pos_embed_bkg_spatial_size = window_pos_embed_bkg_spatial_size
         self.pos_embed = nn.Parameter(
             torch.zeros(1, embed_dim, *self.window_pos_embed_bkg_spatial_size)

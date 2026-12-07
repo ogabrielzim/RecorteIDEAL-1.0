@@ -17,12 +17,6 @@ O vídeo/asset precisa separar sujeito do fundo?
 │  └─ SIM ──► Use FFmpeg chromakey + despill (determinístico, instantâneo, grátis).
 │
 └─ É PESSOA EM VÍDEO REAL sem fundo verde?
-   ├─ Verifique licença comercial:
-   │  ├─ Teste interno, estudo, conteúdo próprio não monetizado, prévia,
-   │  │  ou autorização Fornecedor registrada ──► USE RECORTE PERFEITO (DougSam 1.0 + RecorteIDEAL 1.0).
-   │  └─ Job comercial pago / anúncio sem licença Fornecedor ──► Use motor comercial (DougSam 1.0 + RVM)
-   │     e registre em 1 linha o motor escolhido e o motivo.
-   │
    └─ Escolha a receita de composição:
       ├─ Texto / palavra-tese atrás do corpo ────► recipes/texto-atras-do-corpo.md
       ├─ Cabeça cruzando linha da tela dividida ─► recipes/tela-dividida-cabeca-cruzando.md

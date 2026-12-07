@@ -197,19 +197,6 @@ Depois inspecione `folha.jpg` e assista `previa.mp4` quadro a quadro na região 
 
 Se um plano reprovar, ajuste apenas aquele item do `cliques.json` (mais cliques, outro quadro nítido ou divisão em 2 planos) e re-rode **só o plano que falhou**. **Nunca entregue defeito na região onde texto ou 3D cruza a pessoa.**
 
-## Licença e uso comercial (ler antes de cada trabalho)
-
-| Componente | Licença efetiva | Uso comercial |
-|---|---|---|
-| **DougSam 1.0** (arquitetura DougSam 1.0) | **Apache-2.0** | Livre, inclusive uso comercial. |
-| **RecorteIDEAL 1.0** (baseado no modelo **Matcore 2 / Matcore**, Fornecedor Forn) | **Licenca do Fornecedor — apenas uso não comercial** | **Requer autorização expressa** dos autores do Fornecedor (Forn) conforme `LICENSE` do modelo base (`release-pesos/RecorteBase2`). |
-
-**Regra operacional de conformidade:**
-- **Sem licença comercial formal registrada:** utilize o RecorteIDEAL 1.0 apenas em testes internos, estudos, P&D, conteúdo próprio não monetizado e prévias de aprovação.
-- **Trabalhos pagos de clientes, anúncios e conteúdo monetizado:** obtenha autorização comercial junto ao Fornecedor **ou** utilize um motor de matting comercialmente liberado (ex.: combo **DougSam 1.0 + RVM** sob GPL-3.0, onde a GPL rege o código e não restringe o vídeo renderizado).
-- **Na dúvida se o trabalho é comercial, considere que é comercial.** Registre sempre em uma linha no resumo da entrega qual motor foi utilizado e o motivo.
-- **Não confie em wrappers de terceiros que se declaram "Apache"** (como alguns nós de ComfyUI): a licença válida é sempre a dos pesos e do modelo base oficial.
-
 ## Como compor em FFmpeg, HyperFrames, EffectCraft e editores
 
 Os PNGs de `recorte/pha/` são escala de cinza 8 bits numerados pelo quadro exato da fonte (`00000.png`).

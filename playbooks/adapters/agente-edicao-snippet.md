@@ -21,7 +21,6 @@ Sempre que a edição precisar separar uma pessoa do fundo em vídeo real **sem 
 4. **Gate 1 — Máscara inicial:** `python3 scripts/recorte_util.py qa base.mp4 recorte/ --cliques cliques.json` e abra `recorte/qa_erros.jpg` (cliques sobre cada `mask_NN.png`). Faltou peça? Ajuste cliques e re-rode só o plano.
 5. **Montagem (`fonte + alfa`):** `python3 scripts/recorte_util.py montar base.mp4 recorte/ --cor-frente` (anti-halo: limpa a cor da borda semitransparente; use sempre em cabelo solto/contraluz). `--niveis 0.35,0.65` **somente** para borda seca longe de cabelo solto. **Nunca** use `_fgr.mp4` sobre verde.
 6. **Gate 2 — QA:** `python3 scripts/recorte_util.py qa base.mp4 recorte/ --cliques cliques.json --cor-frente` (sai com código 2 em FAIL), leia `qa_erros.jpg` inteiro e valide `folha.jpg`/`previa.mp4` contra os critérios eliminatórios em `references/recorte-ideal/qa/checklist-rotoscopia.md`.
-7. **Licença:** DougSam 1.0 é Apache-2.0; RecorteIDEAL 1.0 (base Matcore) segue Licenca do Fornecedor (não comercial). Em jobs comerciais sem autorização Fornecedor, use o motor comercial (DougSam 1.0 + RVM) e informe qual motor foi usado.
 
 **Receitas disponíveis em `references/recorte-ideal/recipes/`:**
 - `texto-atras-do-corpo.md` | `tela-dividida-cabeca-cruzando.md` | `objeto-3d-atras-da-pessoa.md` | `troca-e-desfoque-de-fundo.md`
@@ -37,10 +36,9 @@ Ideal para raízes de repositório de edição (Codex, Claude Code, Antigravity)
 ```markdown
 <!-- recorte-ideal:start -->
 ### Regra de Rotoscopia (`recorte-ideal` — RECORTE PERFEITO)
-- **Pessoa em vídeo real (sem chroma):** use a skill `recorte-ideal` (`DougSam 1.0` + `RecorteIDEAL 1.0` + `recorte_util.py`), nunca SAM binário puro nem `_fgr.mp4` sobre verde.
+- **Pessoa em vídeo real (sem chroma):** use a skill `recorte-ideal` (`DougSam 1.0` + `RecorteIDEAL 1.0` + `recorte_util.py`), nunca máscara binária dura de um clique só nem `_fgr.mp4` sobre verde.
 - **Fundo verde real:** use FFmpeg `chromakey` + `despill`. **Imagem parada:** use BiRefNet / `recorte_verde.py`.
 - **Invioláveis:** bruto sem grafismo · 1 item por plano de câmera · janela mínima + 3 quadros (R52) · conferir `mask_NN.png` antes de montar · `--niveis` nunca em cabelo solto · QA obrigatório em `folha.jpg` + `previa.mp4` (magenta).
-- **Licença:** conferir licença Fornecedor (não comercial) antes de jobs pagos; na dúvida, usar motor comercial (DougSam 1.0 + RVM).
 - **Playbook completo:** `references/recorte-ideal/PLAYBOOK-ROTOSCOPIA-PERFEITA.md`.
 <!-- recorte-ideal:end -->
 ```
@@ -56,7 +54,6 @@ python3 scripts/plugar_agente.py --plugar-em ~/.claude/skills/showreel-premium-3
 ```
 Nota de integração:
 - Use a receita `recipes/objeto-3d-atras-da-pessoa.md` e `recipes/troca-e-desfoque-de-fundo.md` (para `relit_branco`/`relit_azul`).
-- **Atenção comercial:** anúncios pagos (ADS/FEED de cliente) exigem motor comercial (DougSam 1.0 + RVM) salvo autorização Fornecedor registrada; use o RecorteIDEAL 1.0 em prévias internas, protótipos e estudos.
 - Mantenha FPS cravado em `24` (ou exatamente o `r_frame_rate` do A-roll) e consuma `recorte/pessoa.mov` ProRes 4444 ou a sequência `pha/%05d.png` no `matte_final/`.
 
 ### B) `edit-premium-falando` (palavras-tese atrás da cabeça no padrão Gabe)

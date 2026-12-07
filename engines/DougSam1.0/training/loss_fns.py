@@ -54,7 +54,7 @@ def sigmoid_focal_loss(
     loss_on_multimask=False,
 ):
     """
-    Loss used in RetinaNet for dense detection: https://arxiv.org/abs/1708.02002.
+    Loss used in sigmoid focal-loss formulations (RetinaNet-style).
     Args:
         inputs: A float tensor of arbitrary shape.
                 The predictions for each example.

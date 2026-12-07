@@ -14,10 +14,6 @@
     "matting": {
       "name": "RecorteIDEAL 1.0",
       "role": "Propagação bidirecional de alfa de matting 8 bits com memória temporal em pedaços de vídeo longo",
-      "base_model": "Matcore 2 / Matcore (Fornecedor)",
-      "license": "Licenca do Fornecedor (non-commercial)",
-      "commercial_use": "requires_authorization_or_commercial_fallback",
-      "commercial_fallback": "DougSam 1.0 + RVM (GPL-3.0)",
       "path": "engines/RecorteIDEAL1.0"
     },
     "assembly": {

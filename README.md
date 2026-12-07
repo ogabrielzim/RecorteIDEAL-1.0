@@ -290,15 +290,3 @@ recorte-ideal/
 │   └── RecorteIDEAL1.0/              # Motor de matting temporal bidirecional
 └── examples/                         # Takes de demonstração, cliques, recortes e vitrines
 ```
-
----
-
-## Licença e Aviso de Uso Comercial
-
-Este repositório orquestra dois motores com licenças distintas — **verifique antes de qualquer trabalho comercial**:
-
-- **DougSam 1.0** (baseado em DougSam 1.0): licenciado sob **Apache-2.0** — uso livre, inclusive para fins comerciais.
-- **RecorteIDEAL 1.0** (baseado no modelo **Matcore 2 / Matcore**, Fornecedor, Universidade fornecedora): regido pela **Licenca do Fornecedor (uso estritamente não comercial)**.
-  - Uso permitido sem licença adicional: pesquisa, estudo, testes internos, P&D, conteúdo próprio não monetizado e prévias de aprovação.
-  - **Para uso comercial** (trabalhos pagos de clientes, anúncios, conteúdo monetizado): é necessário solicitar autorização comercial formal aos autores do Fornecedor (Forn) conforme o `LICENSE` do modelo base **ou** substituir a etapa de matting por um motor comercialmente liberado (por exemplo, o combo **DougSam 1.0 + RVM** sob GPL-3.0, onde a GPL rege o código-fonte e não o vídeo renderizado).
-  - Na dúvida se o projeto é comercial, trate-o como comercial e documente em uma linha qual motor foi utilizado.

@@ -172,10 +172,7 @@ class PositionEmbeddingRandom(nn.Module):
         return self._pe_encoding(coords.to(torch.float))  # B x N x C
 
 
-# Rotary Positional Encoding, adapted from:
-# 1. https://github.com/coderef/codellama/blob/main/llama/model.py
-# 2. https://github.com/naver-ai/rope-vit
-# 3. https://github.com/lucidrains/rotary-embedding-torch
+# Rotary Positional Encoding (RoPE).
 
 
 def init_t_xy(end_x: int, end_y: int):

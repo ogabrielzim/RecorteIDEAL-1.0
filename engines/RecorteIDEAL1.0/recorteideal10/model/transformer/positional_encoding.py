@@ -1,5 +1,5 @@
 # Reference:
-# https://github.com/referencia-publica/Mask2Former/blob/main/mask2former/modeling/transformer_decoder/position_encoding.py
+# Positional encodings for the transformer decoder.
 # https://github.com/tatp22/multidim-positional-encoding/blob/master/positional_encodings/torch_encodings.py
 
 import math

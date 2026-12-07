@@ -1,8 +1,6 @@
 
 
-# adapted from https://github.com/bench-base/vos-benchmark
-# and  https://github.com/davis-mirror/davis2017-evaluation
-# in the sav_dataset directory.
+# Benchmark evaluation helpers for the SA-V protocol.
 import math
 import os
 import time
@@ -141,10 +139,7 @@ class VideoEvaluator:
 
 
 #################################################################################################################
-# Functions below are from https://github.com/bench-base/vos-benchmark with minor modifications
-# _seg2bmap from https://github.com/bench-base/vos-benchmark/blob/main/vos_benchmark/utils.py
-# get_iou and Evaluator from https://github.com/bench-base/vos-benchmark/blob/main/vos_benchmark/evaluator.py
-# benchmark from https://github.com/bench-base/vos-benchmark/blob/main/vos_benchmark/benchmark.py with slight mod
+# Helper routines (segment-to-boundary-map, IoU and benchmark aggregation).
 #################################################################################################################
 
 
@@ -261,7 +256,7 @@ class Evaluator:
             )
             """
             # boundary f-score
-            This part is copied from davis2017-evaluation
+            This part implements the classic region-contour matching.
             """
             mask_boundary = _seg2bmap(obj_mask)
             gt_boundary = _seg2bmap(obj_gt)

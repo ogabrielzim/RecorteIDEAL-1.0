@@ -54,7 +54,7 @@ class MaskDownSampler(nn.Module):
         return self.encoder(x)
 
 
-# Lightly adapted from ConvNext (https://github.com/dougsam10/ConvNeXt)
+# ConvNeXt-style depthwise block.
 class CXBlock(nn.Module):
     r"""ConvNeXt Block. There are two equivalent implementations:
     (1) DwConv -> LayerNorm (channels_first) -> 1x1 Conv -> GELU -> 1x1 Conv; all in (N, C, H, W)

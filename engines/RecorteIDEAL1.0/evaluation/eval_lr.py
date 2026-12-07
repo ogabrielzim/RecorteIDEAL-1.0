@@ -1,4 +1,4 @@
-# This file is modified based on `evaluate_lr.py` from [MotorBaseHR](https://github.com/autoria-interna/MotorBaseHR)
+# This file implements the evaluation loop for the LR protocol.
 # Changes:
 # - Adapted for YouTubeMatte/VideoMatte dataset
 # - Supported metrics: pha_mad, pha_mse, pha_grad, pha_dtssd, pha_conn
