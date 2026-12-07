@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/recorteideal-logo-3d-chrome.png" alt="RecorteIDEAL 1.0" width="720" />
+  <img src="assets/recorteideal-logo-3d-chrome.png" alt="RecorteIDEAL 1.0" width="680" />
 </p>
 
 # RecorteIDEAL 1.0 — Fluxo RECORTE PERFEITO
