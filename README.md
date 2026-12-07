@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/recorteideal-logo-3d-chrome.png" alt="RecorteIDEAL 1.0" width="720" />
+</p>
+
 # RecorteIDEAL 1.0 — Fluxo RECORTE PERFEITO
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
